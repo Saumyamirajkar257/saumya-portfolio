@@ -3,7 +3,9 @@ import { projects, projectPath } from "@/lib/projects";
 import { meta, site } from "@/lib/site";
 import Share from "@/components/Share";
 import Lab from "@/components/Lab";
-import { ArrowLeft, ArrowUpRight, ArrowRight } from "lucide-react";
+import Gallery from "@/components/Gallery";
+import AskButton from "@/components/AskButton";
+import { ArrowLeft, ArrowUpRight, ArrowRight, ArrowDown } from "lucide-react";
 
 type Route = { params: Promise<{ slug: string }> };
 export const dynamicParams = false;
@@ -28,10 +30,10 @@ export default async function Study(props: Route) {
     url,
     author: { "@type": "Person", name: "Saumya Mirajkar", url: site },
     keywords: p.stack,
-    image: site + (p.image?.src || "/share.jpg"),
+    image: url + ".jpg",
   };
   return (
-    <article className="wrap study">
+    <article className={"wrap study " + p.slug}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replaceAll("<", "\\u003c") }}
@@ -49,7 +51,67 @@ export default async function Study(props: Route) {
         </span>
         <h1>{p.title}</h1>
         <p>{p.summary}</p>
+        <div className="cta">
+          {p.demo && (
+            <a
+              className="button"
+              href={p.demo}
+              target={p.demo === "/" ? undefined : "_blank"}
+              rel="noreferrer"
+            >
+              {p.demo === "/" ? "View homepage" : "Open live app"}
+              <ArrowUpRight size={17} />
+            </a>
+          )}
+          {p.lab && (
+            <a className={"tryLab " + (!p.demo ? "button" : "")} href="#lab">
+              {p.lab === "rain"
+                ? "Adjust the sensor"
+                : p.lab === "transfer"
+                  ? "Try a transfer"
+                  : "Try receipt review"}{" "}
+              <ArrowDown size={17} />
+            </a>
+          )}
+          {p.repo && (
+            <a href={p.repo} target="_blank" rel="noreferrer">
+              GitHub <ArrowUpRight size={17} />
+            </a>
+          )}
+          {p.image && (
+            <a href="#system">
+              Explore the design <ArrowDown size={17} />
+            </a>
+          )}
+        </div>
       </div>
+      {p.gallery && <Gallery shots={p.gallery} />}
+      {p.image && (
+        <figure>
+          <img
+            src={p.image.src}
+            alt={p.image.alt}
+            width={p.slug === "lifetrackr" ? 800 : 1200}
+            height={p.slug === "lifetrackr" ? 500 : 675}
+          />
+          <figcaption className="mono">{p.image.caption}</figcaption>
+        </figure>
+      )}
+      {p.slug === "portfolio" && (
+        <section className="specimen paper">
+          <h2>Type &amp; colour</h2>
+          <strong>
+            Saumya<span>.</span>
+          </strong>
+          <p>Anton sets the headlines. DM Sans carries the story.</p>
+          <div className="mono">IBM Plex Mono / 0123456789</div>
+          <div className="inks">
+            <span>Carbon #101010</span>
+            <span>Ember #ED603A</span>
+            <span>Paper #F0EEE7</span>
+          </div>
+        </section>
+      )}
       <dl>
         <div>
           <dt>My role</dt>
@@ -60,53 +122,72 @@ export default async function Study(props: Route) {
           <dd>{p.stack.join(" · ")}</dd>
         </div>
       </dl>
-      {p.image && (
-        <figure>
-          <img src={p.image.src} alt={p.image.alt} />
-          <figcaption className="mono">{p.image.caption}</figcaption>
-        </figure>
-      )}
       <section className="split section">
-        <h2>The problem</h2>
+        <h2>{p.question}</h2>
         <p>{p.problem}</p>
       </section>
-      <section className="architecture section">
-        <h2>How it works</h2>
+      {p.lab && <Lab kind={p.lab} />}
+      <section className="architecture section" id="system">
+        <h2>
+          {p.lab === "rain"
+            ? "Inside the control loop"
+            : p.slug === "lifetrackr"
+              ? "A day in LifeTrackr"
+              : p.slug === "portfolio"
+                ? "From source to screen"
+                : p.lab === "payment"
+                  ? "From draft to ledger"
+                  : "From entry to sync"}
+        </h2>
+        <div className="flow mono">
+          {p.route.map((item, i) => (
+            <span key={item}>
+              {i > 0 && <ArrowRight size={20} />}
+              {item}
+            </span>
+          ))}
+        </div>
         <ol>
-          {p.steps.map(([action, body], i) => (
+          {p.steps.map(([action, body]) => (
             <li key={action}>
-              <span className="num">0{i + 1}</span>
               <h3>{action}</h3>
               <p>{body}</p>
             </li>
           ))}
         </ol>
-        {p.lab && <Lab kind={p.lab} />}
       </section>
-      {Object.entries({
-        "Design decision": p.decision,
-        "Security & safety": p.safety,
-        Testing: p.testing,
-        "What works": p.result,
-        "Next step": p.next,
-      }).map(([title, body]) => (
-        <section className="split section" key={title}>
-          <h2>{title}</h2>
-          <p>{body}</p>
+      {p.slug === "portfolio" && (
+        <section className="split section">
+          <h2>Try the local guide</h2>
+          <div>
+            <p>
+              Ask “Which projects use React?” The guide looks for a skill in the published project
+              stacks and returns the matching work. Search gives title matches more weight than body
+              text. Both run in this browser.
+            </p>
+            <AskButton />
+          </div>
         </section>
-      ))}
+      )}
+      <section className="split section notes">
+        <h2>Engineering notes</h2>
+        <div>
+          {Object.entries({
+            "Design decision": p.decision,
+            "Security & safety": p.safety,
+            Testing: p.testing,
+            "What works": p.result,
+            "Next step": p.next,
+          }).map(([title, body]) => (
+            <div key={title}>
+              <h3>{title}</h3>
+              <p>{body}</p>
+            </div>
+          ))}
+        </div>
+      </section>
       <aside className="sources">
         <p>{p.evidence}</p>
-        {p.repo && (
-          <a href={p.repo} rel="noopener noreferrer" target="_blank">
-            Source on GitHub <ArrowUpRight size={18} />
-          </a>
-        )}
-        {p.demo && (
-          <a href={p.demo} rel="noopener noreferrer">
-            Visit project <ArrowUpRight size={18} />
-          </a>
-        )}
       </aside>
       <a href={projectPath(next)} className="nextProject">
         Next · {next.title}

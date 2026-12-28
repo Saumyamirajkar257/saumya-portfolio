@@ -5,13 +5,22 @@ import { projects } from "../lib/projects.ts";
 import { validate } from "../lib/contact.ts";
 import { onRequest as submit } from "../functions/api/contact.ts";
 import { onRequest as inbox } from "../functions/api/inbox.ts";
-const fields = { name: " Example   ", email: "example@example.org", message: "A contact form test." };
+const fields = {
+  name: " Example   ",
+  email: "example@example.org",
+  message: "A contact form test.",
+};
 const body = { ...fields, elapsed: 6000, website: "" };
 const origin = "http://localhost:4100";
 const make = (data = body, headers = {}, ip = "test") =>
   new Request(origin + "/api/contact", {
     method: "POST",
-    headers: { Origin: origin, "Content-Type": "application/json", "CF-Connecting-IP": ip, ...headers },
+    headers: {
+      Origin: origin,
+      "Content-Type": "application/json",
+      "CF-Connecting-IP": ip,
+      ...headers,
+    },
     body: JSON.stringify(data),
   });
 function storage() {
@@ -19,7 +28,9 @@ function storage() {
   return {
     items,
     async list() {
-      return { keys: [...items.keys()].filter((k) => k.startsWith("msg:")).map((name) => ({ name })) };
+      return {
+        keys: [...items.keys()].filter((k) => k.startsWith("msg:")).map((name) => ({ name })),
+      };
     },
     async delete(k) {
       items.delete(k);
@@ -50,7 +61,9 @@ for (const [question, expected] of [
     assert.match(result.text, expected);
     assert.ok(result.sources.length > 0 && result.text.length < 1200);
     assert.ok(
-      result.sources.every((s) => s.url.startsWith("/") || s.url.startsWith("https://coursera.org/")),
+      result.sources.every(
+        (s) => s.url.startsWith("/") || s.url.startsWith("https://coursera.org/"),
+      ),
     );
   });
 for (const prompt of [
@@ -130,4 +143,47 @@ test("Authorized inbox lists, handles and deletes an isolated fixture", async (t
   assert.equal(JSON.parse(await INBOX.get(id)).handled, true);
   assert.equal((await send({ action: "delete", id })).status, 200);
   assert.equal(await INBOX.get(id), undefined);
+});
+for (const [question, pattern, count] of [
+  ["Compare AutoInvoice vs Spider-Wallet", /AutoInvoice[\s\S]+Spider-Wallet/, 2],
+  ["Compare Spider-Wallet and LifeTrackr", /LifeTrackr/, 2],
+  ["How does Spider-Wallet handle a sync conflict?", /pauses editing/, 1],
+  ["How was AutoInvoice tested?", /14 passing backend/, 1],
+  ["How is AutoInvoice authenticated?", /bearer token/, 1],
+  ["What was the internship project?", /AutoInvoice/, 2],
+  ["Where did Saumya study IoT?", /Cusrow Wadia/, 1],
+  ["What is his diploma?", /Cusrow Wadia/, 1],
+  ["Which projects use TypeScript?", /Portfolio Engineering/, 1],
+  ["Which projects use Firebase?", /LifeTrackr/, 2],
+  ["Which projects use Python?", /ReportLab/, 1],
+  ["Compare AutoInvoice and Unknown", /Name two/, 0],
+  ["What is the revenue of AutoInvoice?", /couldn’t find/, 0],
+  ["Which projects use Rust?", /couldn’t find/, 0],
+  ["Does he have a Microsoft certificate?", /couldn’t find/, 0],
+]) {
+  test("Discovery · " + question, () => {
+    const result = answer(question);
+    assert.match(result.text, pattern);
+    assert.equal(result.sources.length, count);
+  });
+}
+test("Rank public evidence using metadata and implementation details", () => {
+  assert.equal(search("offline transfer")[0].title, "Spider-Wallet");
+  assert.equal(search("invoice snapshot")[0].title, "AutoInvoice");
+  assert.equal(search("sensor")[0].title, "Automatic Car Wiper System");
+  assert.equal(search("a".repeat(241)).length, 0);
+});
+test("Only supported, well-formed operations reach the permission service", async (t) => {
+  const auth = t.mock.method(globalThis, "fetch", async () => Response.json([]));
+  for (const input of [
+    { action: "list", cursor: 42 },
+    { action: "list", extra: 1 },
+    { action: "delete", id: "invalid" },
+    { action: "change" },
+    [],
+  ]) {
+    const request = make(input, { Authorization: "Bearer " + "a".repeat(120) });
+    assert.equal((await inbox({ request, env: { INBOX: {} } })).status, 400);
+  }
+  assert.equal(auth.mock.callCount(), 0);
 });

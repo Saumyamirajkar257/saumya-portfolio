@@ -67,7 +67,9 @@ export default function Admin() {
           handled: body.handled,
         });
         show(
-          list.flatMap((r) => (r.id !== row.id ? [r] : action === "delete" ? [] : [{ ...row, body }])),
+          list.flatMap((r) =>
+            r.id !== row.id ? [r] : action === "delete" ? [] : [{ ...row, body }],
+          ),
         );
       } else {
         const batch = writeBatch(db!);
@@ -90,8 +92,8 @@ export default function Admin() {
     <div className="wrap owner section">
       <h1>Owner workspace</h1>
       <p>
-        Drafts are private. Export a collection for review before updating the public site. The résumé
-        is published from the checked-in PDF.
+        Drafts are private. Export a collection for review before updating the public site. The
+        résumé is published from the checked-in PDF.
       </p>
       <a className="lineLink" href="/ielts">
         IELTS practice log
@@ -104,7 +106,12 @@ export default function Admin() {
         ))}
       </div>
       <p role="status">
-        {busy ? "Working…" : notice || (!group ? "Choose a collection." : list.length + " records")}
+        {busy
+          ? "Working…"
+          : notice ||
+            (!group
+              ? "Choose a collection."
+              : list.length + (list.length === 1 ? " record" : " records"))}
       </p>
       {drafts && (
         <div className="cta">
@@ -171,7 +178,9 @@ export default function Admin() {
             <>
               <p>
                 {String(r.body.email)} ·{" "}
-                {r.body.created ? new Date(Number(r.body.created)).toLocaleString() : "Legacy message"}
+                {r.body.created
+                  ? new Date(Number(r.body.created)).toLocaleString()
+                  : "Legacy message"}
               </p>
               <p>{String(r.body.message)}</p>
               <button

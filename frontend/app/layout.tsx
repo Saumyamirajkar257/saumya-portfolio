@@ -2,6 +2,7 @@ import "@fontsource/anton/latin-400.css";
 import "@fontsource/ibm-plex-mono/latin-400.css";
 import "./globals.css";
 import "./content.css";
+import "./exhibition.css";
 import { site } from "@/lib/site";
 import Navigation from "@/components/Navigation";
 import { ArrowUp } from "lucide-react";

@@ -2,23 +2,31 @@ import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { projects, projectPath } from "../lib/projects.ts";
 import certs from "../lib/certificates.json" with { type: "json" };
-test("Navigation, filtering, case study and history", async ({ page, context }) => {
+test("Navigation, work index, case study and history", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
   await page.getByText("Explore work", { exact: true }).click();
   await expect(page).toHaveURL(/#projects$/);
-  await page.getByRole("button", { name: "Hardware & IoT" }).click();
-  await expect(page.locator(".project")).toHaveCount(1);
-  await page.getByLabel("Filter projects").fill("unknown");
-  await page.getByText("Show all projects").click();
   await expect(page.locator(".project")).toHaveCount(projects.length);
+  await expect(page.locator(".spot")).toHaveCount(2);
+  await expect(page.locator(".compact img")).toHaveCount(3);
+  await expect(page.getByLabel("Work index").getByText("Spider-Wallet")).toHaveAttribute(
+    "href",
+    "#spider-wallet",
+  );
   await page.locator(".project").first().click();
   await expect(page.getByRole("heading", { name: "AutoInvoice" })).toBeVisible();
   await page.getByText("Copy link").click();
   await expect(page.getByText("Link copied")).toBeVisible();
   await page.getByRole("button", { name: "Submit evidence" }).click();
+  await page.getByText("Reject receipt").click();
+  await expect(page.locator("output")).toContainText("Rejected · Balance due ₹2,400");
+  await page.getByRole("button", { name: "Submit evidence" }).click();
   await page.getByText("Accept receipt").click();
   await expect(page.locator("output")).toContainText("₹0");
+  await page.getByText("Reset", { exact: true }).click();
+  await page.locator(".document select").selectOption("3");
+  await expect(page.locator("output")).toContainText("₹3,600");
   await page.goBack();
   await expect(page).toHaveURL(/#projects/);
   await page.goForward();
@@ -34,7 +42,7 @@ test("Credential archive, skills and résumé", async ({ page, request }) => {
   await page.getByLabel("Credential category").selectOption("Cloud");
   await page.getByText("Clear filters").click();
   await page.getByRole("button", { name: /View all/ }).click();
-  await expect(page.locator(".records li:visible")).toHaveCount(certs.length);
+  await expect(page.locator(".records li:visible,.honours>div")).toHaveCount(certs.length);
   await page.getByRole("button", { name: "Arduino" }).click();
   await expect(page.locator(".matches")).toContainText("Car Wiper");
   await page.locator(".resume").click();
@@ -87,7 +95,7 @@ test("Contact validation, failure, retry, single submission and confirmation", a
 });
 test("Mobile navigation, accessible controls and layout", async ({ page }) => {
   await page.goto("/");
-  for (const width of [320, 360, 390, 430, 640, 680, 700, 768, 1024, 1280, 1440, 1920]) {
+  for (const width of [320, 360, 375, 390, 430, 640, 680, 700, 768, 1024, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 850 });
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
@@ -95,6 +103,8 @@ test("Mobile navigation, accessible controls and layout", async ({ page }) => {
     ).toBeLessThanOrEqual(width);
   }
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByLabel("Select a skill").selectOption("Arduino");
+  await expect(page.locator(".matches")).toContainText("Automatic Car Wiper");
   await page.getByRole("button", { name: "Menu" }).click();
   await page.locator(".mobileLinks").getByText("Contact").click();
   await expect(page).toHaveURL(/#contact/);
@@ -179,13 +189,14 @@ test("Local Pages Function and KV contract", async ({ request, baseURL }) => {
 });
 
 test("Text enlargement reflows at twice the default size", async ({ page }) => {
-  for (const path of ["/", "/projects/autoinvoice", "/privacy", "/resume"]) {
+  test.setTimeout(180000);
+  for (const path of ["/", ...projects.map(projectPath), "/privacy", "/resume", "/terms"]) {
     await page.goto(path);
     await page.evaluate(async () => {
       await document.fonts.ready;
       document.documentElement.style.fontSize = "200%";
     });
-    for (const width of [320, 390, 680, 730, 901, 1024, 1250, 1440]) {
+    for (const width of [320, 375, 390, 430, 680, 730, 768, 901, 1024, 1250, 1440, 1920]) {
       await page.setViewportSize({ width, height: 850 });
       expect(
         await page.evaluate(() => document.documentElement.scrollWidth),
@@ -193,4 +204,61 @@ test("Text enlargement reflows at twice the default size", async ({ page }) => {
       ).toBeLessThanOrEqual(width);
     }
   }
+});
+test("Transfer, reconnect and choose a version after conflict", async ({ page }) => {
+  await page.goto("/projects/spider-wallet#lab");
+  const output = page.locator("output");
+  const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  await click("Transfer offline");
+  await expect(output).toContainText("Queued · ₹3,000 bank / ₹1,000 cash");
+  await click("Simulate conflict");
+  await click("Use cloud version");
+  await expect(output).toContainText("Discarded · ₹3,500 bank / ₹500 cash");
+  await click("Reset");
+  await page.getByLabel("Transfer amount").selectOption("1000");
+  await click("Transfer offline");
+  await click("Reconnect");
+  await expect(output).toContainText("Synced · ₹2,500 bank / ₹1,500 cash");
+  await click("Reset");
+  await click("Transfer offline");
+  await click("Simulate conflict");
+  await click("Keep local transfer");
+  await expect(output).toContainText("Synced · ₹3,000 bank / ₹1,000 cash");
+  await expect(page.locator(".walletReadout")).toContainText("₹4,000");
+});
+test("Galleries, share images and narrow case layouts", async ({ page, request }) => {
+  test.setTimeout(180000);
+  for (const p of projects) {
+    await page.goto(projectPath(p));
+    const url = await page.locator('meta[property="og:image"]').getAttribute("content");
+    expect(new URL(url!).pathname).toEqual(projectPath(p) + ".jpg");
+    expect((await request.get(projectPath(p) + ".jpg")).headers()["content-type"]).toContain(
+      "image/jpeg",
+    );
+    for (const width of [320, 375, 430, 768, 1024, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 820 });
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        p.slug + " " + width,
+      ).toBeLessThanOrEqual(width);
+    }
+    await page.setViewportSize({ width: 375, height: 812 });
+    for (const shot of p.gallery || []) {
+      await page.getByRole("button", { name: shot.name, exact: true }).click();
+      await expect(page.locator(".mount img")).toHaveAttribute("alt", shot.alt);
+      await page.locator(".mount img").evaluate((img) => (img as HTMLImageElement).decode());
+      await expect(page.locator(".gallery figcaption")).toContainText(shot.caption);
+    }
+  }
+});
+test("Search and Ask share a dialog, compare and follow up", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Search portfolio" }).click();
+  await page.locator("dialog input").fill("offline transfer");
+  await expect(page.locator(".hits a").first()).toContainText("Spider-Wallet");
+  await page.locator("dialog").getByText("Ask Saumya", { exact: true }).click();
+  await page.getByRole("button", { name: /Compare AutoInvoice/ }).click();
+  await expect(page.locator(".hits a")).toHaveCount(2);
+  await page.getByText("How was AutoInvoice tested?").click();
+  await expect(page.locator("dialog [role=status]")).toContainText("14 passing");
 });

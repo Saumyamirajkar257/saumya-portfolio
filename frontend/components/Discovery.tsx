@@ -3,18 +3,13 @@ import { useState, useRef, useEffect } from "react";
 import { answer, search } from "@/lib/discovery";
 import { ArrowUpRight, ArrowRight } from "lucide-react";
 const samples = [
+  "Compare AutoInvoice and Spider-Wallet",
   "Which projects use IoT?",
   "Explain AutoInvoice’s architecture",
   "Show certifications",
   "Summarize the internship",
 ];
-export default function Discovery({
-  mode,
-  change,
-}: {
-  mode: "search" | "ask";
-  change: (m: "search" | "ask") => void;
-}) {
+export default function Discovery({ mode }: { mode: "search" | "ask" }) {
   const [query, set] = useState("");
   const [question, ask] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -28,6 +23,7 @@ export default function Discovery({
     if (q.trim()) {
       ask(q.trim());
       set("");
+      input.current?.focus();
     }
   }
   return (
@@ -49,8 +45,8 @@ export default function Discovery({
     >
       {isAsk && (
         <p>
-          A portfolio guide using public project and résumé notes. One question at a time, processed on
-          your device.
+          This guide matches your question to published notes on this device. It uses fixed rules,
+          no language model, and keeps no chat history.
         </p>
       )}
       <form
@@ -98,29 +94,52 @@ export default function Discovery({
         ) : !hits.length ? (
           <p>No results. Try Arduino, React or résumé.</p>
         ) : (
-          <span className="sr">{hits.length} results</span>
+          <span className="sr">
+            {hits.length} {hits.length === 1 ? "result" : "results"}
+          </span>
         )}
       </div>
       {isAsk && !!hits.length && <span className="label">Sources</span>}
       <div className="hits">
         {hits.map((d) => (
-          <a key={d.title} href={d.url} rel="noreferrer">
+          <a
+            key={d.title}
+            href={d.url}
+            target={d.url.startsWith("https://") ? "_blank" : undefined}
+            rel="noreferrer"
+          >
             {d.title}
             <small>{d.type}</small>
             <ArrowUpRight size={16} />
           </a>
         ))}
       </div>
-      <button
-        className="lineLink"
-        onClick={() => {
-          set("");
-          ask("");
-          change(isAsk ? "search" : "ask");
-        }}
-      >
-        {isAsk ? "Search the portfolio" : "Ask Saumya"}
-      </button>
+      {isAsk && result && (
+        <div className="questions followup">
+          <span className="mono">Ask next</span>
+          {(result.sources[0]?.type === "Case study"
+            ? [
+                "How was " + result.sources[0].title + " tested?",
+                "Explain " + result.sources[0].title + " architecture",
+                "Which projects use React?",
+              ]
+            : samples
+          )
+            .filter((q) => q !== question)
+            .slice(0, 2)
+            .map((q) => (
+              <button
+                key={q}
+                onClick={() => {
+                  send(q);
+                  input.current?.focus();
+                }}
+              >
+                {q}
+              </button>
+            ))}
+        </div>
+      )}
     </div>
   );
 }

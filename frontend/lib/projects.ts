@@ -18,7 +18,10 @@ export type Project = {
   evidence: string;
   repo?: string;
   demo?: string;
-  lab?: "rain" | "payment";
+  lab?: "rain" | "payment" | "transfer";
+  question: string;
+  route: [string, string, string];
+  gallery?: { name: string; src: string; alt: string; caption: string }[];
   image?: { src: string; alt: string; caption: string };
 };
 
@@ -27,10 +30,33 @@ export const projects: Project[] = [
     slug: "autoinvoice",
     title: "AutoInvoice",
     field: "Full-stack",
-    status: "Local demo",
+    status: "Internship · Local demo",
+    question: "When is an invoice actually paid?",
+    route: ["React editor", "Express API", "Workspace file"],
+    gallery: [
+      {
+        name: "Invoice Studio",
+        src: "invoice",
+        alt: "Client form next to the live invoice proof",
+        caption: "Change a line item and review the total before issuing the PDF.",
+      },
+      {
+        name: "Issued document",
+        src: "receipt",
+        alt: "Issued invoice with a partial receipt and outstanding balance",
+        caption:
+          "A separate example shows a ₹59,000 invoice after a ₹12,000 receipt. The business still has ₹47,000 to collect.",
+      },
+      {
+        name: "Mobile",
+        src: "studio-phone",
+        alt: "Invoice Studio in a phone viewport",
+        caption: "On a narrow screen the editor stacks the invoice fields.",
+      },
+    ],
     role: "Web development · invoice editor and PDF workflow",
     summary:
-      "A billing workspace for Indian small businesses that keeps invoices, payment evidence and cash received separate.",
+      "An invoicing workspace for small businesses. Draft a bill, issue a PDF and review payment evidence before updating the ledger.",
     stack: ["React", "Vite", "JavaScript", "Node.js", "Express", "jsPDF"],
     problem:
       "A client sends a transfer reference after receiving a bill. Has the business been paid? The answer changes the balance in the ledger. I wanted the software to keep that decision in the hands of the person checking the account.",
@@ -53,7 +79,7 @@ export const projects: Project[] = [
     safety:
       "The API scopes records to the authenticated user. It checks a local bearer token or a Firebase ID token, limits requests and serves a smaller document to the customer. A shared link can be revoked.",
     testing:
-      "The project test suite covers calculation, PDF output, duplicate references and scheduled email with an isolated transport. An important regression case is resubmitting a reference after the balance changes.",
+      "The Phase II report records 14 passing backend tests, including tax arithmetic, account separation and reconciliation. The browser workflow followed an invoice through issue, customer evidence and receipt. Email tests used isolated SMTP.",
     result:
       "The local edition includes quotations, invoice PDFs, email jobs, UPI payment details and manual receipt review. Local text rules can suggest draft fields. It does not collect funds, verify bank transfers or file tax returns.",
     next: "Before running multiple servers, move the workspace transitions to a transactional database and test concurrent reconciliation.",
@@ -61,14 +87,35 @@ export const projects: Project[] = [
       "Internship edition · engineering guide, Phase II test report and application source. The public repository may show a different revision.",
     repo: github + "/autoinvoice-app",
     lab: "payment",
-    image: {
-      src: "/projects/invoice.webp",
-      alt: "AutoInvoice editor with a sample draft on the left and its invoice proof on the right",
-      caption: "Invoice Studio · sample business and client",
-    },
   },
   {
     slug: "spider-wallet",
+    question: "Did I spend ₹500 or just move it?",
+    route: ["Wallet entry", "Local outbox", "Cloud account"],
+    lab: "transfer",
+    gallery: [
+      {
+        name: "Overview",
+        src: "wallet",
+        alt: "Spider-Wallet dashboard with a temporary session, quick entry and budget progress",
+        caption:
+          "A sample month with three wallets. Quick entry records an expense against the selected wallet.",
+      },
+      {
+        name: "Wallets",
+        src: "wallet-phone",
+        alt: "Mobile wallet view with cash, bank and UPI balances",
+        caption:
+          "Balances stay separate. A transfer moves value between two wallets in the same ledger.",
+      },
+      {
+        name: "Analytics",
+        src: "trends",
+        alt: "Seven-day spending chart and category breakdown",
+        caption:
+          "The sample month shows ₹11,400 income and ₹4,940 net expenses. The seven-day bars answer a different question about recent spending.",
+      },
+    ],
     title: "Spider-Wallet",
     field: "Web apps",
     status: "Published",
@@ -93,25 +140,33 @@ export const projects: Project[] = [
       ],
     ],
     decision:
-      "Keeping the interface cache separate from the transaction queue lets the app open again without caching a private cloud response as an ordinary asset. Derived summaries can be recalculated from entries.",
+      "The interface cache holds application files. Account edits wait in a separate outbox. If a cloud record has changed, the app pauses editing for review. The user can keep the cloud version or confirm local changes. Blindly replaying a stale edit could overwrite newer work.",
     safety:
       "Firebase Authentication and per-user Firestore paths separate cloud accounts. Session, local vault and signed-in modes have different persistence. Financial records and screenshots of real balances are excluded here.",
     testing:
-      "The project includes accounting tests, browser flows for offline recovery and Firestore emulator tests. A useful invariant is that a transfer preserves the combined balance across wallets.",
+      "The local Brooklyn review records 77 passing checks and seven emulator checks, including recovery from a stale read after saving. An earlier v4.5 Chromium run filtered 20,000 synthetic rows in 46 ms. That measures the predicate alone and excludes rendering.",
     result:
       "The published app supports multiple wallets, transfers, budgets and trend reports. The offline queue handles pending work. It still needs a connection for cloud reconciliation.",
     next: "Test interrupted replay on physical phones with limited storage and make conflicts easier to review.",
     evidence:
-      "Private source review · finance core, sync outbox, service worker and v4.5 release report.",
+      "Private source review · finance core, sync outbox, service worker, v4.5 and Brooklyn reports. Captures use a synthetic local session. The live build can differ.",
     demo: "https://spider-wallet.pages.dev/",
   },
   {
     slug: "automatic-car-wiper",
+    question: "What happens between the first drop and the first sweep?",
+    route: ["Sensor plate", "Arduino", "Wiper motor"],
+    image: {
+      src: "/projects/car-wiper.svg",
+      alt: "Signal diagram connecting the rain sensor, Arduino and wiper motor",
+      caption: "Control path · schematic of the bench prototype",
+    },
     title: "Automatic Car Wiper System",
     field: "Hardware & IoT",
     status: "Hardware prototype",
     role: "Embedded development · sensor wiring and control logic",
-    summary: "An Arduino prototype that starts a wiper when rain and moisture sensors detect water.",
+    summary:
+      "An Arduino prototype that starts a wiper when rain and moisture sensors detect water.",
     stack: ["Arduino", "C", "C++", "Sensors"],
     problem:
       "A manual control needs a person to notice the first drops. The prototype explores whether a small sensor circuit can start the mechanism on its own.",
@@ -143,6 +198,8 @@ export const projects: Project[] = [
   },
   {
     slug: "lifetrackr",
+    question: "Can one daily view replace four separate check-ins?",
+    route: ["Sign-in", "Daily dashboard", "Firestore"],
     title: "LifeTrackr",
     field: "Web apps",
     status: "Built",
@@ -165,7 +222,8 @@ export const projects: Project[] = [
       "Journal entries and financial records are personal. This page uses an illustration. The deployed access rules have not been independently checked.",
     testing:
       "A repeatable check would create a habit, mark it complete, reload, then sign in with a second test account and check for isolation. No test report accompanies the résumé.",
-    result: "The documented build includes authentication, cloud storage and a responsive dashboard.",
+    result:
+      "The documented build includes authentication, cloud storage and a responsive dashboard.",
     next: "Test date changes across time zones and add automated account-isolation checks.",
     evidence: "Official résumé and original portfolio notes.",
     image: {
@@ -176,7 +234,9 @@ export const projects: Project[] = [
   },
   {
     slug: "portfolio",
-    title: "This portfolio",
+    title: "Portfolio Engineering",
+    question: "What should work before JavaScript loads?",
+    route: ["Typed records", "Static HTML", "Cloudflare Pages"],
     field: "Full-stack",
     status: "Published",
     role: "Design and engineering · interface, content and deployment",
@@ -204,7 +264,7 @@ export const projects: Project[] = [
     safety:
       "The public assistant has no write tools. Private drafts require a verified owner account and a review before publication. Contact requests are bounded and checked at the edge.",
     testing:
-      "Browser tests exercise deep links, filters, keyboard use, slow or missing services and responsive layouts. Unit tests cover retrieval and the contact endpoint. Firestore rules have a separate emulator suite.",
+      "Browser tests exercise deep links, credential filters, keyboard use, slow or missing services and responsive layouts. Unit tests cover retrieval and the contact endpoint. Firestore rules have a separate emulator suite.",
     result:
       "Each case study has an address and a readable HTML walkthrough. The hero and project descriptions stay visible with scripting disabled.",
     next: "Check screen-reader behavior on physical devices and compare field performance with controlled browser tests.",

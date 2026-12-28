@@ -34,6 +34,10 @@ export default function Contact() {
         signal: AbortSignal.timeout(10000),
         body: JSON.stringify({ ...clean.value, website, elapsed: Date.now() - start.current }),
       });
+      if (res.status === 422) {
+        set("Please review your details and retry in a moment.");
+        return;
+      }
       if (res.status === 429) {
         set("Too many attempts. Please wait a few minutes or use email.");
         return;
@@ -51,6 +55,9 @@ export default function Contact() {
   return (
     <form
       className="inquiry"
+      onInput={() => {
+        if (!busy.current) set("");
+      }}
       noValidate
       onFocus={() => {
         start.current ||= Date.now();
@@ -64,10 +71,14 @@ export default function Contact() {
         <>
           {(["name", "email", "message"] as const).map((k) => {
             const attrs = {
+              readOnly: status === "Sending…",
               id: k,
               name: k,
               maxLength: limits[k],
               required: true,
+              onChange: () => {
+                if (errors[k]) setErrors((prev) => ({ ...prev, [k]: undefined }));
+              },
               "aria-invalid": !!errors[k],
               "aria-describedby": errors[k] ? k + "-error" : undefined,
             };
@@ -77,7 +88,11 @@ export default function Contact() {
                   {k === "name" ? "Your name" : k === "email" ? "Email address" : "Message"}
                 </label>
                 {k === "message" ? (
-                  <textarea {...attrs} rows={4} />
+                  <textarea
+                    {...attrs}
+                    placeholder="Project, timeline and how I can help"
+                    rows={4}
+                  />
                 ) : (
                   <input {...attrs} type={k === "email" ? "email" : "text"} autoComplete={k} />
                 )}
@@ -94,10 +109,11 @@ export default function Contact() {
             <input name="website" autoComplete="off" tabIndex={-1} />
           </label>
           <p>
-            Messages expire after 30 days. <a href="/privacy">Privacy policy</a>
+            All fields are required. Please omit sensitive details. Inbox messages expire after 30
+            days. <a href="/privacy">Privacy policy</a>
           </p>
           <button className="button" disabled={!ready || status === "Sending…"}>
-            Send message <ArrowUpRight size={18} />
+            {status === "Sending…" ? "Sending…" : "Send message"} <ArrowUpRight size={18} />
           </button>
         </>
       )}

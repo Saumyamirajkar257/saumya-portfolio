@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUpRight, MapPin, Mouse } from "lucide-react";
+import { ArrowDown, ArrowUpRight, MapPin } from "lucide-react";
 import AskButton from "./AskButton";
 import { github, email } from "@/lib/profile";
 export default function Hero() {
@@ -8,14 +8,14 @@ export default function Hero() {
         <div className="poster">
           <div className="art" aria-hidden="true">
             <svg className="contours" viewBox="0 0 800 800" fill="none">
-              {Array.from({ length: 29 }, (_, i) => (
+              {Array.from({ length: 16 }, (_, i) => (
                 <ellipse
                   key={i}
                   cx="423"
                   cy="409"
-                  rx={290 + i * 6.4}
-                  ry={289 - i * 3.95}
-                  transform={"rotate(" + (-39 + i * 0.5) + " 423 409)"}
+                  rx={290 + i * 11.5}
+                  ry={289 - i * 7.2}
+                  transform={"rotate(" + (-39 + i * 0.9) + " 423 409)"}
                   stroke="currentColor"
                   strokeWidth=".85"
                 />
@@ -24,8 +24,8 @@ export default function Hero() {
             <img
               fetchPriority="high"
               src="/portrait-768.webp"
-              srcSet="/portrait-384.webp 384w, /portrait-768.webp 768w"
-              sizes="(max-width: 680px) 90vw, 50vw"
+              srcSet="/portrait-384.webp 384w, /portrait-544.webp 544w, /portrait-768.webp 768w"
+              sizes="(max-width: 680px) min(56vw, 270px), min(50vw, 65vh, 690px)"
               alt=""
               width="768"
               height="1024"
@@ -35,7 +35,7 @@ export default function Hero() {
               <g stroke="#ff642e" strokeWidth="2">
                 <path d="M116 225h16m-8-8v16M699 512h16m-8-8v16" />
               </g>
-              <circle cx="202" cy="615" r="6" fill="#ff642e" />
+              <circle r="6" fill="#ff6939" cx="202" cy="615" />
             </svg>
           </div>
           <div className="intro">
@@ -48,8 +48,8 @@ export default function Hero() {
               Mirajkar<span aria-hidden="true">.</span>
             </h1>
             <p className="lead">
-              I build full-stack web apps and embedded systems, from invoicing tools to sensor-driven
-              hardware.
+              I build full-stack apps for everyday work and embedded systems that respond to
+              sensors.
             </p>
             <div className="cta">
               <a className="button" href="#projects">
@@ -63,9 +63,7 @@ export default function Hero() {
           <span>
             <MapPin size={16} /> Pune, India
           </span>
-          <a href="#projects">
-            <Mouse size={16} /> Scroll to explore
-          </a>
+
           <div>
             <a href={github}>
               GitHub <ArrowUpRight size={15} />

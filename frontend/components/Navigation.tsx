@@ -80,7 +80,11 @@ export default function Navigation() {
             >
               <Search size={21} />
             </button>
-            <a className="resume" href="/resume">
+            <a
+              aria-current={path === "/resume" ? "page" : undefined}
+              className="resume"
+              href="/resume"
+            >
               Résumé <ArrowUpRight size={17} />
             </a>
             <button
@@ -96,7 +100,9 @@ export default function Navigation() {
       </header>
       <dialog
         ref={dialog}
-        aria-label={mode === "menu" ? "Navigation" : mode === "ask" ? "Ask Saumya" : "Search portfolio"}
+        aria-label={
+          mode === "menu" ? "Navigation" : mode === "ask" ? "Ask Saumya" : "Search portfolio"
+        }
         onClose={() => setMode(null)}
         onClick={(e) => {
           if (e.target === dialog.current || (e.target as Element).closest("a"))
@@ -105,9 +111,18 @@ export default function Navigation() {
       >
         <div className="dialogBody">
           <div className="dialogBar">
-            <span className="label">
-              {mode === "menu" ? "Navigation" : mode === "ask" ? "Ask Saumya" : "Portfolio search"}
-            </span>
+            {mode === "menu" ? (
+              <span className="label">Navigation</span>
+            ) : (
+              <div className="filters" role="group" aria-label="Discovery mode">
+                <button aria-pressed={mode === "search"} onClick={() => setMode("search")}>
+                  Search
+                </button>
+                <button aria-pressed={mode === "ask"} onClick={() => setMode("ask")}>
+                  Ask Saumya
+                </button>
+              </div>
+            )}
             <button aria-label="Close" onClick={() => dialog.current?.close()}>
               <X />
             </button>
@@ -116,10 +131,11 @@ export default function Navigation() {
             <nav className="mobileLinks" aria-label="Mobile">
               {links}
               <a href="/#skills">Skills</a>
+              <a href="/#certifications">Credentials</a>
               <button onClick={() => setMode("ask")}>Ask Saumya</button>
             </nav>
           ) : (
-            mode && <Discovery mode={mode} change={setMode} />
+            mode && <Discovery mode={mode} />
           )}
         </div>
       </dialog>
@@ -127,6 +143,7 @@ export default function Navigation() {
         <nav className="plain">
           {links}
           <a href="/#skills">Skills</a>
+          <a href="/#certifications">Credentials</a>
         </nav>
       </noscript>
     </>

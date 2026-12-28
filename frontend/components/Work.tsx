@@ -1,81 +1,135 @@
-"use client";
-import { useReady } from "@/lib/useReady";
-import { useState } from "react";
-import { ArrowUpRight } from "lucide-react";
-import { projectPath, projects } from "@/lib/projects";
-const fields = ["All", ...new Set(projects.map((p) => p.field))];
-export default function Work() {
-  const ready = useReady();
-  const [field, setField] = useState("All");
-  const [query, setQuery] = useState("");
-  const visible = projects.filter(
-    (p) =>
-      (field === "All" || p.field === field) &&
-      [p.title, p.summary, ...p.stack].join(" ").toLowerCase().includes(query.trim().toLowerCase()),
-  );
+import { ArrowUpRight, ArrowDownRight } from "lucide-react";
+import { projectPath, projects, type Project } from "@/lib/projects";
+
+function Spotlight({ project: p }: { project: Project }) {
+  const invoice = p.slug === "autoinvoice";
+  const shots = p.gallery!;
   return (
-    <section id="projects" className="section wrap" data-nav="projects">
-      <h2>
-        Selected work<span>.</span>
-      </h2>
-      <div className="row tools">
-        <div className="filters" role="group" aria-label="Project category">
-          {fields.map((f) => (
-            <button disabled={!ready} key={f} aria-pressed={field === f} onClick={() => setField(f)}>
-              {f}
-            </button>
-          ))}
-        </div>
-        <input
-          disabled={!ready}
-          type="search"
-          value={query}
-          placeholder="Find a project or skill"
-          aria-label="Filter projects"
-          onChange={(e) => setQuery(e.target.value)}
-          maxLength={60}
+    <article className={"spot " + p.slug} id={p.slug}>
+      <a
+        className="stage"
+        href={projectPath(p)}
+        aria-label={"View " + p.title + " case study"}
+        tabIndex={-1}
+      >
+        <img
+          className="desktopShot"
+          loading="lazy"
+          decoding="async"
+          src={"/projects/" + shots[0].src + ".webp"}
+          srcSet={
+            "/projects/" +
+            shots[0].src +
+            "-small.webp 770w, /projects/" +
+            shots[0].src +
+            ".webp 1440w"
+          }
+          sizes="(max-width: 800px) 77vw, 45vw"
+          alt={shots[0].alt}
+          width="1440"
+          height={invoice ? 960 : 900}
         />
-      </div>
-      <span className="sr" role="status">
-        {visible.length} projects
-      </span>
-      {visible.map((p) => (
-        <a
-          key={p.slug}
-          href={projectPath(p)}
-          className={"project " + (p.slug === "autoinvoice" ? "feature" : "")}
-        >
-          {p.slug === "autoinvoice" && (
-            <div className="proof">
-              <img src={p.image!.src} loading="lazy" alt="" width="1440" height="960" />
-            </div>
-          )}
-          <div className="projectText">
-            <div className="mono">
-              <span className="num">{String(projects.indexOf(p) + 1).padStart(2, "0")}</span>{" "}
-              &nbsp;/&nbsp; {p.field} &nbsp;·&nbsp; {p.status}
-            </div>
-            <h3>{p.title}</h3>
-            <p>{p.summary}</p>
-            <span className="stack">{p.stack.slice(0, 4).join("  /  ")}</span>
+        {invoice ? (
+          <div className="paperProof">
+            <img
+              loading="lazy"
+              alt="Issued invoice proof"
+              src="/projects/receipt-small.webp"
+              width="770"
+              height="513"
+            />
           </div>
-          <ArrowUpRight size={34} />
-        </a>
-      ))}
-      {!visible.length && (
-        <p className="empty">
-          No projects match those filters.{" "}
-          <button
-            disabled={!ready}
-            onClick={() => {
-              setField("All");
-              setQuery("");
-            }}
+        ) : (
+          <img
+            className="phoneShot"
+            loading="lazy"
+            src="/projects/wallet-mini.webp"
+            srcSet="/projects/wallet-mini.webp 220w, /projects/wallet-phone.webp 390w"
+            sizes="(max-width: 800px) 21vw, 12vw"
+            alt={shots[1].alt}
+            width="390"
+            height="844"
+          />
+        )}
+      </a>
+      <div className="spotText">
+        <span className="mono">{invoice ? p.status : "Published · Personal finance"}</span>
+        <h3>{p.title}</h3>
+        <p>{p.summary}</p>
+        <span className="stack">
+          {(invoice ? ["React", "Express", "jsPDF"] : ["JavaScript", "IndexedDB", "Firebase"]).join(
+            " / ",
+          )}
+        </span>
+        <div className="cta">
+          <a
+            className="project button"
+            href={projectPath(p)}
+            aria-label={"Read " + p.title + " case study"}
           >
-            Show all projects
-          </button>
-        </p>
-      )}
+            Case study <ArrowUpRight size={18} />
+          </a>
+          {p.demo ? (
+            <a href={p.demo} rel="noreferrer" target="_blank">
+              Live app <ArrowUpRight size={16} />
+            </a>
+          ) : (
+            <a href={projectPath(p) + "#lab"}>
+              Try the demo <ArrowDownRight size={17} />
+            </a>
+          )}
+        </div>
+      </div>
+    </article>
+  );
+}
+export default function Work() {
+  return (
+    <section id="projects" data-nav="projects" className="paper">
+      <div className="wrap exhibition">
+        <div className="workHeading">
+          <h2>
+            Selected work<span>.</span>
+          </h2>
+          <nav aria-label="Work index">
+            <a href="#autoinvoice">AutoInvoice</a>
+            <a href="#spider-wallet">Spider-Wallet</a>
+            <a href="#archive">
+              More projects <ArrowDownRight size={16} />
+            </a>
+          </nav>
+        </div>
+        {projects
+          .filter((p) => p.gallery)
+          .map((p) => (
+            <Spotlight key={p.slug} project={p} />
+          ))}
+        <div id="archive">
+          {projects
+            .filter((p) => !p.gallery)
+            .map((p) => (
+              <a className="project compact" key={p.slug} href={projectPath(p)}>
+                <div className="thumb">
+                  <img
+                    src={p.image?.src || "/projects/portfolio-thumb.webp"}
+                    alt=""
+                    loading="lazy"
+                    width={240}
+                    height={135}
+                  />
+                </div>
+                <div>
+                  <span className="mono">
+                    {p.lab === "rain" ? "Arduino prototype" : p.field + " · " + p.status}
+                  </span>
+                  <h3>{p.title}</h3>
+                </div>
+                <p>{p.summary}</p>
+                <ArrowUpRight />
+              </a>
+            ))}
+        </div>
+      </div>
     </section>
   );
 }

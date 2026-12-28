@@ -50,57 +50,6 @@ textarea::placeholder {
 .tools :is(select, input) {
   font-size: 0.94rem;
 }
-.project {
-  position: relative;
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 6%;
-  justify-content: normal;
-  padding: 40px 0;
-  border-top: 1px solid var(--line);
-}
-.projectText {
-  min-width: 0;
-}
-.projectText h3 {
-  font-size: clamp(2rem, 3.6vw, 4rem);
-}
-.projectText p {
-  max-width: 53ch;
-}
-.projectText .mono {
-  font-size: 0.8rem;
-}
-.stack {
-  display: block;
-  color: var(--sub);
-  font: 400 0.81rem/1.7 var(--mono);
-  margin-top: 18px;
-}
-.feature {
-  grid-template-columns: 49% 1fr auto;
-  gap: 4%;
-}
-.feature h3 {
-  font-size: clamp(2.4rem, 4.3vw, 4.8rem);
-}
-.proof {
-  background: #bdcdbf;
-  overflow: hidden;
-  aspect-ratio: 1.48;
-  display: flex;
-  align-items: end;
-  justify-content: center;
-}
-.proof img {
-  width: 85%;
-  height: auto;
-  box-shadow: 0 6px 36px #031d1640;
-  transition: transform 0.45s ease;
-}
-.feature:hover img {
-  transform: translateY(-5px);
-}
 .empty {
   padding: 28px 0;
   border-block: 1px solid var(--line);
@@ -117,7 +66,7 @@ textarea::placeholder {
   gap: 8px 26px;
 }
 .skills button {
-  font-size: clamp(1.3rem, 2.3vw, 2rem);
+  font-size: 1.12rem;
   font-weight: 500;
   letter-spacing: -0.035em;
 }
@@ -397,12 +346,6 @@ textarea::placeholder {
   text-align: left;
 }
 @media (max-width: 900px) {
-  .feature {
-    grid-template-columns: 42% minmax(0, 1fr);
-  }
-  .feature > svg {
-    display: none;
-  }
   .tools {
     justify-content: start;
   }
@@ -422,23 +365,6 @@ textarea::placeholder {
   }
 }
 @media (max-width: 680px) {
-  .project {
-    grid-template-columns: 1fr;
-    padding-block: 28px;
-    gap: 26px;
-  }
-  .project > svg {
-    display: none;
-  }
-  .project h3:after {
-    content: " ↗";
-    font: 400 0.68em InterLocal;
-    color: var(--accent);
-  }
-  .projectText .mono,
-  .stack {
-    font-size: 0.74rem;
-  }
   .filters {
     gap: 4px 16px;
   }
@@ -550,7 +476,6 @@ textarea::placeholder {
 @media (scripting: none) {
   .tools,
   .ask,
-  .heroFoot > a,
   .hamburger,
   .actions button,
   .skills,
@@ -620,9 +545,7 @@ h3,
     grid-template-columns: minmax(0, 1fr);
     gap: 32px;
   }
-  .heroFoot > a {
-    display: none;
-  }
+
   .heroFoot {
     padding-block: 10px;
   }

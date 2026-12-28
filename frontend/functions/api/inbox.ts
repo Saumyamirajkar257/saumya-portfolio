@@ -9,11 +9,29 @@ export async function onRequest({ request, env }: Context) {
   if (!permit("inbox:" + request.headers.get("CF-Connecting-IP"), 30)) return reply(429);
   const store = env.INBOX;
   if (!store) return reply(503);
+  const body = await jsonBody(request, 1500);
+  if (!body || typeof body !== "object" || Array.isArray(body)) return reply(400);
+  const hasId =
+    typeof body.id === "string" &&
+    /^msg:\d{13}:[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(body.id);
+  const valid =
+    body.action === "list"
+      ? (body.cursor === undefined || typeof body.cursor === "string") &&
+        Object.keys(body).every((k) => k === "action" || k === "cursor")
+      : hasId &&
+        (body.action === "delete"
+          ? Object.keys(body).length === 2
+          : body.action === "mark" &&
+            typeof body.handled === "boolean" &&
+            Object.keys(body).length === 3);
+  if (!valid) return reply(400);
   try {
     // Firestore validates the Firebase ID token and applies the verified owner rule.
     const granted = await fetch(check, {
       method: "POST",
-      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "ownerCheck" }], limit: 1 } }),
+      body: JSON.stringify({
+        structuredQuery: { from: [{ collectionId: "ownerCheck" }], limit: 1 },
+      }),
       headers: { Authorization: auth, "Content-Type": "application/json" },
       redirect: "error",
       signal: AbortSignal.timeout(4500),
@@ -22,9 +40,7 @@ export async function onRequest({ request, env }: Context) {
     const rows = await granted.json();
     if (!Array.isArray(rows) || !rows.length || rows.some((row) => !row.readTime || row.error))
       return reply(403);
-    const body = await jsonBody(request, 1500);
-    if (!body || typeof body !== "object") return reply(400);
-    if (body.action === "list" && (!body.cursor || typeof body.cursor === "string")) {
+    if (body.action === "list") {
       const { keys, cursor } = await store.list({
         prefix: "msg:",
         limit: 20,
@@ -39,7 +55,6 @@ export async function onRequest({ request, env }: Context) {
       console.info("inbox:list");
       return reply(200, { items: items.filter(Boolean), cursor });
     }
-    if (typeof body.id !== "string" || !/^msg:\d{13}:[a-f0-9-]{36}$/.test(body.id)) return reply(400);
     if (body.action === "delete") await store.delete(body.id);
     else if (body.action === "mark" && typeof body.handled === "boolean") {
       const m = await store.get(body.id);

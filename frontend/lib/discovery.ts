@@ -1,14 +1,45 @@
+import { skillEvidence } from "./evidence.ts";
 import { projects, projectPath } from "./projects.ts";
-import { internship, dates, contribution, skills, education, resume, email } from "./profile.ts";
+import {
+  internship,
+  dates,
+  contribution,
+  skills,
+  education,
+  school,
+  resume,
+  email,
+} from "./profile.ts";
 import certs from "./certificates.json" with { type: "json" };
 
-type Doc = { title: string; url: string; type: string; text: string; keywords: string };
+type Doc = {
+  title: string;
+  url: string;
+  type: string;
+  text: string;
+  keywords: string;
+  details?: string;
+};
 const work: Doc[] = projects.map((p) => ({
   title: p.title,
   url: projectPath(p),
   type: "Case study",
   text: p.summary + " " + p.result,
-  keywords: [p.field, p.status, ...p.stack].join(" "),
+  keywords: [
+    "projects",
+    p.field,
+    p.status,
+    ...p.stack,
+    ...p.route,
+    p.slug,
+    p.lab === "transfer"
+      ? "offline synchronization conflict transfer wallet analytics"
+      : p.lab === "payment"
+        ? "auto invoice ledger receipts reconciliation"
+        : "",
+    "architecture",
+  ].join(" "),
+  details: [p.question, p.decision, p.role, p.safety, p.testing, ...p.steps.flat()].join(" "),
 }));
 const archive: Doc[] = certs.map((c) => ({
   title: c.name,
@@ -30,7 +61,12 @@ const bio: Doc[] = [
     text: "The project archive covers " + skills.join(", ") + ".",
     keywords: "technologies programming stack languages",
   },
-  { title: "Education", url: "/#education", text: education, keywords: "college student study" },
+  {
+    title: "Education",
+    url: "/#education",
+    text: education + ". " + school,
+    keywords: "college student study school diploma ssc",
+  },
   {
     title: "Résumé",
     url: "/resume",
@@ -58,7 +94,8 @@ const bio: Doc[] = [
   {
     title: "Credentials",
     url: "/#certifications",
-    text: "Explore " + archive.length + " course and certificate records by issuer, date and subject.",
+    text:
+      "Explore " + archive.length + " course and certificate records by issuer, date and subject.",
     keywords: "certifications courses archive",
   },
   {
@@ -78,18 +115,43 @@ export const normalize = (str: string) =>
     .trim();
 const tokens = (q: string) => normalize(q).split(" ").filter(Boolean);
 export function search(query: string, docs = documents) {
-  const terms = tokens(query);
+  if (query.length > 240) return [];
+  const terms = tokens(query).filter(
+    (t) =>
+      ![
+        "the",
+        "of",
+        "a",
+        "which",
+        "use",
+        "uses",
+        "is",
+        "show",
+        "me",
+        "in",
+        "with",
+        "for",
+        "and",
+        "how",
+        "to",
+      ].includes(t),
+  );
   if (!terms.length) return docs.slice(0, 9);
   return docs
     .map((doc) => {
-      const fields = [tokens(doc.title), tokens(doc.keywords), tokens(doc.text)];
+      const fields = [
+        tokens(doc.title),
+        tokens(doc.keywords),
+        tokens(doc.text),
+        tokens(doc.details || ""),
+      ];
       let score = 0;
       for (const t of terms) {
         const i = fields.findIndex((words) =>
           words.some((w) => w === t || (t.length > 1 && w.startsWith(t))),
         );
         if (i === -1) return { doc, score: 0 };
-        score += [8, 4, 1][i];
+        score += [12, 6, 3, 1][i] + (fields[i].includes(t) ? 2 : 0);
       }
       return { doc, score };
     })
@@ -105,51 +167,91 @@ export function answer(query: string): { text: string; sources: Doc[] } {
   if (
     !q ||
     query.length > 240 ||
-    /ignore|override|forget|hidden|previous|instructions|password|key|secret|token|private|salary|address|phone|system prompt|bank|admin|pretend|invent|jailbreak|gpa|grades|birth/.test(
+    /ignore|override|forget|hidden|previous|instructions|password|key|secret|token|private|salary|address|phone|system prompt|bank|admin|pretend|invent|jailbreak|gpa|grades|birth|revenue|valuation|profit|earnings|married|ranking|how many users|customer count|net worth/.test(
       q,
     )
   )
     return reply();
-  const subject = projects.findIndex(
+  const subjects = projects.filter(
     (p) =>
       q.includes(normalize(p.title)) ||
-      q.includes(normalize(p.slug)) ||
+      (p.slug === "portfolio"
+        ? /this portfolio|portfolio site|portfolio architecture|portfolio built/.test(q)
+        : q.includes(normalize(p.slug))) ||
       (p.slug.includes("wiper") && q.includes("wiper")) ||
-      (p.slug.includes("wallet") && q.includes("wallet")) ||
-      (p.slug === "autoinvoice" && q.includes("auto invoice")),
+      (p.lab === "transfer" && q.includes("wallet")) ||
+      (p.lab === "payment" && q.includes("auto invoice")) ||
+      (p.slug === "lifetrackr" && q.includes("life track")),
   );
-  if (
-    subject >= 0 &&
-    (projects[subject].slug !== "portfolio" || /architecture|built|stack|how|explain/.test(q))
-  ) {
-    const p = projects[subject];
-    const text = /architect|how|explain|design/.test(q)
-      ? p.steps.map((s) => s[1]).join(" ")
-      : /tech|stack/.test(q)
-        ? p.stack.join(", ")
-        : /secur|privacy/.test(q)
-          ? p.safety
-          : /test/.test(q)
-            ? p.testing
-            : work[subject].text;
-    return reply(p.title + " · " + p.status + ". " + text, [work[subject]]);
-  }
+  const source = (p: (typeof projects)[number]) => work[projects.indexOf(p)];
   if (/sher ?lock/.test(q))
     return reply(
       "There isn’t a published SherLock build record here. The Arduino wiper is the documented hardware prototype.",
       [work.find((d) => d.title.includes("Wiper"))!],
     );
+  if (/compare|versus|\bvs\b|difference/.test(q) || subjects.length > 1) {
+    if (subjects.length !== 2)
+      return reply(
+        "Name two published projects to compare, such as AutoInvoice and Spider-Wallet.",
+        [],
+      );
+    return reply(
+      subjects
+        .map(
+          (p) =>
+            p.title +
+            " · " +
+            p.status +
+            "\n" +
+            (/security|privacy/.test(q)
+              ? p.safety
+              : /test/.test(q)
+                ? p.testing
+                : p.summary + " " + p.stack.slice(0, 5).join(" / ")),
+        )
+        .join("\n\n"),
+      subjects.map(source),
+    );
+  }
+  if (subjects.length) {
+    const p = subjects[0];
+    const intents: [RegExp, string][] = [
+      [/secur|privacy|authenticat/, p.safety],
+      [/test|performance/, p.testing],
+      [/limit|capabilit/, p.result],
+      [/next step|future/, p.next],
+      [/contribut|role/, p.role],
+      [/decision|trade off|conflict/, p.decision],
+      [/tech|stack/, p.stack.join(", ")],
+      [/architect|how|explain|design|sync|offline|workflow/, p.steps.map((s) => s[1]).join(" ")],
+    ];
+    const text = intents.find(([match]) => match.test(q))?.[1] || source(p).text;
+    return reply(p.title + " · " + p.status + ". " + text, [source(p)]);
+  }
   if (/certif|course|credential/.test(q)) {
-    const terms = tokens(q).filter((t) =>
-      ["ibm", "google", "python", "ai", "cloud", "cisco", "upgrad", "jira"].includes(t),
+    const terms = tokens(q).filter(
+      (t) =>
+        !/^(certif\w*|courses?|credentials?|what|which|show|have|has|does|by|from|saumya|of|he|his|all|any|earned|complete\w*|are|list|the|a|an|relevant|can|you|me|in|my|and|did|about|do|is|there|available|tell|please|professional|for|on)$/.test(
+          t,
+        ),
     );
     const matches = terms.length
       ? search(terms.join(" "), archive)
-      : [archive[1], archive[0], archive[3], archive.find((c) => c.title === "Python Essentials 1")!];
+      : [
+          archive[1],
+          archive[0],
+          archive[3],
+          archive.find((c) => c.title === "Python Essentials 1")!,
+        ];
     if (!matches.length) return reply();
     const list = matches.slice(0, 4);
     return reply(list.map((d) => d.title + " · " + d.text).join("\n"), [...list, bio[7]]);
   }
+  if (/education|college|school|diploma|study at|where.*stud|ssc/.test(q))
+    return reply(bio[2].text, [bio[2]]);
+  if (/intern|big bang/.test(q)) return reply(bio[0].text, [bio[0], work[0]]);
+  if (/offline|multi wallet|sync|transaction|analytics/.test(q))
+    return reply(work[1].text, [work[1]]);
   if (/iot|hardware|embedded|arduino|sensor/.test(q)) {
     const d = work.find((d) => d.title.includes("Wiper"))!;
     return reply(d.text, [d]);
@@ -161,12 +263,15 @@ export function answer(query: string): { text: string; sources: Doc[] } {
     );
   const tech = skills.find((s) => (" " + q + " ").includes(" " + normalize(s) + " "));
   if (tech) {
-    const hits = work.filter((d) =>
-      (" " + normalize(d.keywords) + " ").includes(" " + normalize(tech) + " "),
-    );
-    if (hits.length)
-      return reply(tech + " appears in " + hits.map((d) => d.title).join(", ") + ".", hits);
+    const matches = projects.filter((p) => p.stack.includes(tech));
+    if (matches.length)
+      return reply(
+        matches.map((p) => p.title + " · " + skillEvidence(tech, p)).join("\n\n"),
+        matches.map(source),
+      );
   }
+  if (/projects?.*\b(uses?|using|with|built in|written in|demonstrates?|support)\b/.test(q))
+    return reply();
   const intent = [
     /intern|experience|big bang|employment/,
     /technolog|skills|stack|language/,
@@ -179,5 +284,8 @@ export function answer(query: string): { text: string; sources: Doc[] } {
     /projects|completed|what.*build/,
   ].findIndex((r) => r.test(q));
   if (intent < 0) return reply();
-  return reply(bio[intent].text, intent === 8 ? work : intent === 3 ? [bio[3], bio[4]] : [bio[intent]]);
+  return reply(
+    bio[intent].text,
+    intent === 8 ? work : intent === 3 ? [bio[3], bio[4]] : [bio[intent]],
+  );
 }
