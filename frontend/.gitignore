@@ -1,1 +1,9 @@
 .vercel
+.wrangler/
+.dev.vars*
+*.tsbuildinfo
+next-env.d.ts
+test-results/
+playwright-report/
+firebase-debug.log
+wrangler.jsonc

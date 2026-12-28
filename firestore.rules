@@ -1,73 +1,32 @@
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // -----------------------------------------------------------------------
-    // Helper — only a signed-in Firebase user (your admin account) may write
-    // -----------------------------------------------------------------------
-    function isSignedIn() {
-      return request.auth != null;
+    function owner() {
+      return request.auth != null
+        && request.auth.token.email == "saumyamir25@gmail.com"
+        && request.auth.token.email_verified == true;
     }
-
-    // -----------------------------------------------------------------------
-    // Public portfolio content — ANYONE may read, ONLY admin may write
-    // profile, skills, projects, experience, education, certifications
-    // -----------------------------------------------------------------------
-    match /profile/{docId} {
-      allow read: if true;
-      allow write: if isSignedIn();
+    // This collection stays empty. A list request is a permission check for the inbox.
+    match /ownerCheck/{id} {
+      allow list: if owner() && request.query.limit == 1;
     }
-
-    match /skills/{docId} {
-      allow read: if true;
-      allow write: if isSignedIn();
+    match /{group}/{id} {
+      allow read, write: if group in [
+        "profile", "skills", "projects", "experience", "education", "certifications"
+      ] && owner();
     }
-
-    match /projects/{docId} {
-      allow read: if true;
-      allow write: if isSignedIn();
+    match /messages/{id} {
+      allow read, delete: if owner();
+      allow update: if owner()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['handled'])
+        && request.resource.data.handled is bool;
     }
-
-    match /experience/{docId} {
-      allow read: if true;
-      allow write: if isSignedIn();
-    }
-
-    match /education/{docId} {
-      allow read: if true;
-      allow write: if isSignedIn();
-    }
-
-    match /certifications/{docId} {
-      allow read: if true;
-      allow write: if isSignedIn();
-    }
-
-    // -----------------------------------------------------------------------
-    // Contact messages — ANYONE may create (submit form), ONLY admin may read
-    // -----------------------------------------------------------------------
-    match /messages/{docId} {
-      // Anyone can submit a contact form message
-      allow create: if
-        // Must have required fields
-        request.resource.data.keys().hasAll(['name', 'email', 'message']) &&
-        // Enforce field types and max lengths to prevent abuse
-        request.resource.data.name is string &&
-        request.resource.data.name.size() <= 80 &&
-        request.resource.data.email is string &&
-        request.resource.data.email.size() <= 254 &&
-        request.resource.data.message is string &&
-        request.resource.data.message.size() <= 2000;
-      // Only admin can read, update (mark handled), or delete messages
-      allow read, update, delete: if isSignedIn();
-    }
-
-    // -----------------------------------------------------------------------
-    // Deny everything else by default
-    // -----------------------------------------------------------------------
-    match /{document=**} {
-      allow read, write: if false;
+    match /audit/{id} {
+      allow read: if owner();
+      allow create: if owner() && request.resource.data.keys().hasOnly(['action', 'group', 'at'])
+        && request.resource.data.action in ['create','edit','delete','login','export']
+        && request.resource.data.group is string && request.resource.data.group.size() <= 32
+        && request.resource.data.at == request.time;
     }
   }
 }

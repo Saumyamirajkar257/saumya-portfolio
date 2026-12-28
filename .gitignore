@@ -39,3 +39,9 @@ Thumbs.db
 changes_prompt*
 portfolio_prompt*
 reference.mp4
+# Local review copies, source material and logs
+private-preview/
+assets/*
+!assets/saumya-noir.png
+!assets/hero-banner.png
+.firebase/

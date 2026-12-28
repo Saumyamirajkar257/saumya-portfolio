@@ -1,22 +1,15 @@
-import Link from "next/link";
-
-export const metadata = { title: "Page not found" };
-
-export default function NotFound() {
+export const metadata = { title: "Page not found", robots: { index: false } };
+export default function Missing() {
   return (
-    <div className="wrap" style={{ minHeight: "72vh", display: "grid", placeItems: "center", textAlign: "center", paddingTop: "80px" }}>
-      <div>
-        <p className="eyebrow eyebrow--dot" style={{ justifyContent: "center" }}>error 404</p>
-        <h1 className="display-1" style={{ marginTop: 18 }}>
-          Lost in <span className="gradient-text">space</span>
-        </h1>
-        <p className="prose" style={{ margin: "20px auto 30px" }}>
-          This page drifted out of orbit. Let's get you back on track.
-        </p>
-        <Link href="/" className="btn btn--primary">
-          Take me back to the homepage
-        </Link>
-      </div>
-    </div>
+    <section className="wrap section">
+      <p className="label">
+        <span />
+        Error 404
+      </p>
+      <h1>Page not found</h1>
+      <a href="/#projects" className="lineLink">
+        Explore the projects
+      </a>
+    </section>
   );
 }

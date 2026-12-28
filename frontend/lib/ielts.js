@@ -1,36 +1,5 @@
-/**
- * Frontend data client and scoring utilities for IELTS Daily Command Center.
- */
-
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL ||
-  (process.env.NODE_ENV === "production" ? "" : "http://localhost:8000");
-
 const LOCAL_STORAGE_KEY = "saumya_ielts_logs_backup";
 const LOCAL_SETTINGS_KEY = "saumya_ielts_settings_backup";
-const AUTH_TOKEN_KEY = "saumya_ielts_auth_token";
-
-/** Fetch with a timeout so a dead backend never wedges the page. */
-async function fetchJSON(path, options = {}, timeoutMs = 5000) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  const url = API_BASE ? `${API_BASE}${path}` : path;
-  try {
-    const res = await fetch(url, {
-      ...options,
-      signal: controller.signal,
-      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
-      cache: "no-store",
-    });
-    const data = await res.json().catch(() => ({}));
-    return { ok: res.ok, status: res.status, data };
-  } catch (err) {
-    return { ok: false, status: 0, data: null, error: err };
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 /** Official IELTS Raw Score to Band Conversion table */
 export function rawToBand(raw, module = "listening", testType = "Academic") {
   const score = parseInt(raw, 10);
@@ -126,84 +95,10 @@ export function calculateOverallBand(listening, reading, writing, speaking) {
   return intPart + 1;
 }
 
-// -----------------------------------------------------------------------------
-// Auth & Session Storage
-// -----------------------------------------------------------------------------
-export function getStoredAuthToken() {
-  if (typeof window === "undefined") return null;
-  return sessionStorage.getItem(AUTH_TOKEN_KEY);
-}
-
-export function setStoredAuthToken(token, remember = false) {
-  if (typeof window === "undefined") return;
-  sessionStorage.setItem(AUTH_TOKEN_KEY, token);
-  // Remove any legacy persistent token so it never auto-logs in on fresh visit
-  localStorage.removeItem(AUTH_TOKEN_KEY);
-}
-
-export function clearStoredAuthToken() {
-  if (typeof window === "undefined") return;
-  sessionStorage.removeItem(AUTH_TOKEN_KEY);
-  localStorage.removeItem(AUTH_TOKEN_KEY);
-}
-
-export async function verifyPasscode(passcode) {
-  const res = await fetchJSON("/api/ielts/auth", {
-    method: "POST",
-    body: JSON.stringify({ passcode }),
-  });
-
-  if (res.ok && res.data?.authenticated) {
-    setStoredAuthToken(res.data.token || "authenticated");
-    return { ok: true, data: res.data };
-  }
-
-  // Client-side fallback if backend is momentarily unreachable
-  const clean = passcode.trim();
-  if (clean === "1981") {
-    setStoredAuthToken("local-fallback-token");
-    return { ok: true, data: { authenticated: true, message: "Unlocked via Local Fallback" } };
-  }
-
-  return { ok: false, error: res.data?.detail || "Invalid Passcode" };
-}
-
-// -----------------------------------------------------------------------------
-// API CRUD Operations with LocalStorage Fallback
-// -----------------------------------------------------------------------------
 export async function getIELTSLogs() {
-  const res = await fetchJSON("/api/ielts/logs");
-  if (res.ok && Array.isArray(res.data)) {
-    // Save to local backup
-    if (typeof window !== "undefined") {
-      localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(res.data));
-    }
-    return res.data;
-  }
-
-  // Fallback to local storage
-  if (typeof window !== "undefined") {
-    const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
-    if (raw) {
-      try {
-        return JSON.parse(raw);
-      } catch (e) {}
-    }
-  }
-
-  return [];
+  return JSON.parse(localStorage.getItem(LOCAL_STORAGE_KEY) || "[]");
 }
-
 export async function createIELTSLog(logData) {
-  const res = await fetchJSON("/api/ielts/logs", {
-    method: "POST",
-    body: JSON.stringify(logData),
-  });
-
-  if (res.ok && res.data) {
-    return { ok: true, data: res.data };
-  }
-
   // Fallback save locally
   if (typeof window !== "undefined") {
     const existing = await getIELTSLogs();
@@ -220,22 +115,12 @@ export async function createIELTSLog(logData) {
 
   return { ok: false, error: "Failed to save log." };
 }
-
 export async function updateIELTSLog(logId, logData) {
-  const res = await fetchJSON(`/api/ielts/logs/${logId}`, {
-    method: "PUT",
-    body: JSON.stringify(logData),
-  });
-
-  if (res.ok && res.data) {
-    return { ok: true, data: res.data };
-  }
-
   // Fallback update locally
   if (typeof window !== "undefined") {
     const existing = await getIELTSLogs();
     const updated = existing.map((item) =>
-      item.id === logId ? { ...item, ...logData, updated_at: new Date().toISOString() } : item
+      item.id === logId ? { ...item, ...logData, updated_at: new Date().toISOString() } : item,
     );
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(updated));
     return { ok: true, data: { ...logData, id: logId }, _offline: true };
@@ -243,12 +128,7 @@ export async function updateIELTSLog(logId, logData) {
 
   return { ok: false, error: "Failed to update log." };
 }
-
 export async function deleteIELTSLog(logId) {
-  const res = await fetchJSON(`/api/ielts/logs/${logId}`, {
-    method: "DELETE",
-  });
-
   // Always update local cache
   if (typeof window !== "undefined") {
     const existing = await getIELTSLogs();
@@ -260,11 +140,6 @@ export async function deleteIELTSLog(logId) {
 }
 
 export async function getIELTSStats() {
-  const res = await fetchJSON("/api/ielts/stats");
-  if (res.ok && res.data) {
-    return res.data;
-  }
-
   // Calculate stats from local backup if backend is offline
   const logs = await getIELTSLogs();
   if (!logs.length) {
@@ -301,7 +176,9 @@ export async function getIELTSStats() {
     average_writing: avg(w_scores),
     average_speaking: avg(s_scores),
     best_overall_band: o_scores.length ? Math.max(...o_scores) : 0.0,
-    total_study_hours: +(logs.reduce((acc, cur) => acc + (cur.study_duration_minutes || 60), 0) / 60).toFixed(1),
+    total_study_hours: +(
+      logs.reduce((acc, cur) => acc + (cur.study_duration_minutes || 60), 0) / 60
+    ).toFixed(1),
     target_overall_band: 8.0,
     exam_countdown_days: null,
     module_averages: {
@@ -314,25 +191,18 @@ export async function getIELTSStats() {
 }
 
 export async function getIELTSSettings() {
-  const res = await fetchJSON("/api/ielts/settings");
-  if (res.ok && res.data) return res.data;
-  return {
-    id: 1,
-    target_overall_band: 8.0,
-    target_listening_band: 8.5,
-    target_reading_band: 8.5,
-    target_writing_band: 7.5,
-    target_speaking_band: 7.5,
-    exam_date: "",
-    has_custom_passcode: false,
-  };
+  return (
+    JSON.parse(localStorage.getItem(LOCAL_SETTINGS_KEY) || "null") || {
+      target_overall_band: 8,
+      target_listening_band: 8.5,
+      target_reading_band: 8.5,
+      target_writing_band: 7.5,
+      target_speaking_band: 7.5,
+      exam_date: "",
+    }
+  );
 }
-
 export async function updateIELTSSettings(payload) {
-  const res = await fetchJSON("/api/ielts/settings", {
-    method: "PUT",
-    body: JSON.stringify(payload),
-  });
-  if (res.ok && res.data) return { ok: true, data: res.data };
-  return { ok: true, data: payload, _offline: true };
+  localStorage.setItem(LOCAL_SETTINGS_KEY, JSON.stringify(payload));
+  return { ok: true, data: payload };
 }

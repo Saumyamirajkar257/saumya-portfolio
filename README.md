@@ -1,277 +1,60 @@
-# Saumya Mirajkar — Portfolio
+# Saumya Mirajkar · engineering portfolio
 
-A premium, cinematic developer portfolio built with **Next.js (React)** on the frontend and **Python + FastAPI** on the backend. All portfolio content is served dynamically from a database through an API — edit it once in the admin panel (`/admin`) and every section updates instantly, no redeploy needed.
+Next.js 16 App Router and React 19 generate a static website. Cloudflare Pages serves the export and runs two same-origin Functions. There is no FastAPI server or separate model service.
 
-![stack](https://img.shields.io/badge/Next.js-15-black) ![stack](https://img.shields.io/badge/React-19-blue) ![stack](https://img.shields.io/badge/FastAPI-Python-orange) ![stack](https://img.shields.io/badge/SQLAlchemy-SQLite%20%2F%20PostgreSQL-green)
+[Public portfolio](https://saumya-portfolio-acv.pages.dev/) · [Résumé summary](https://saumya-portfolio-acv.pages.dev/resume) · [Review and threat model](docs/REVIEW.md) · [Measurements and QA](docs/QA.md)
 
----
+## Development
 
-## ✨ Highlights
+Use Node 24 or 25, npm, and Java 21 or newer for the Firestore emulator. In `frontend` run the following.
 
-- **Cinematic "Ember" design** — near-black surfaces, amber→coral gradient accents, Syne + Inter + JetBrains Mono typography.
-- **Extensive interactions** — custom cursor, particle canvas, magnetic buttons, 3D tilt cards, scroll-reveal text, scroll progress, animated timeline, project modal, responsive mobile menu.
-- **Content is dynamic** — profile, skills, projects, experience, education and certifications are stored in the DB and fetched from the API. No resume data is hardcoded in components.
-- **Working contact form** — validation, sanitization, honeypot spam trap, per-IP rate limiting, and real email delivery (SMTP) with a graceful dev fallback.
-- **Secure admin panel** at `/admin` — JWT auth, bcrypt password hashing, full CRUD for every content type, contact message inbox.
-- **Accessible & fast** — semantic HTML, keyboard navigation, ARIA, `prefers-reduced-motion` support, lazy effects, GPU-friendly transforms.
-- **SEO-ready** — metadata, Open Graph, Twitter cards, semantic heading hierarchy, custom favicon.
-
----
-
-## 🏗️ Architecture
-
-```
-portfolio/
-├── frontend/                 # Next.js 15 (App Router)
-│   ├── app/
-│   │   ├── layout.js         # fonts, SEO metadata, global chrome
-│   │   ├── page.js           # homepage (fetches content server-side)
-│   │   ├── admin/page.js     # admin panel (login + CRUD)
-│   │   └── globals.css       # design system
-│   ├── components/           # Cursor, Particles, Navbar, Marquee, animations…
-│   ├── sections/             # Hero, About, Skills, Projects, Experience,
-│   │                         #   Education, Certifications, Contact
-│   ├── lib/content.js        # API client + bundled fallback data
-│   └── public/               # resume file, favicon
-│
-├── backend/                  # Python + FastAPI
-│   ├── app/
-│   │   ├── main.py           # app factory, CORS, lifespan
-│   │   ├── config/           # pydantic-settings (env vars)
-│   │   ├── database/         # engine + session + base
-│   │   ├── models/           # SQLAlchemy ORM models
-│   │   ├── schemas/          # Pydantic request/response models
-│   │   ├── routes/           # public content, contact, auth, admin CRUD
-│   │   ├── services/         # rate limiter, emailer, sanitization
-│   │   ├── auth/             # JWT + bcrypt + FastAPI dependencies
-│   │   └── seed/             # resume content + seeder
-│   ├── requirements.txt
-│   ├── .env.example
-│   └── run.py
-├── README.md
-└── .env.example
-```
-
----
-
-## 🚀 Local Development
-
-> One-time requirement: **Node.js ≥ 18.18** and **Python ≥ 3.10**.
-
-### 1) Install dependencies
-
-**Backend (Python):**
-
-```bash
-cd backend
-python -m venv venv
-
-# Windows (PowerShell/Git Bash):
-venv\Scripts\activate
-#            ^ or: source venv/Scripts/activate   (Git Bash)
-
-# macOS / Linux:
-# source venv/bin/activate
-
-pip install -r requirements.txt
-```
-
-**Frontend (Node):**
-
-```bash
-cd frontend
-npm install
-```
-
-### 2) Configure environment variables
-
-Copy the example files and edit as needed:
-
-```bash
-# Backend — change the admin password + anything else you like
-cp backend/.env.example backend/.env
-
-# Frontend — usually no changes needed in development
-cp frontend/.env.local.example frontend/.env.local
-```
-
-The most important value is the **admin password** in `backend/.env`:
-
-```
-ADMIN_USERNAME=admin
-ADMIN_PASSWORD=change-me-admin-password     # ⬅ set something strong
-JWT_SECRET_KEY=change-me-jwt-secret         # ⬅ set a long random string
-```
-
-> The password and JWT secret are hashed/used at runtime and are never exposed
-> to the frontend. Keep `backend/.env` out of version control (already in `.gitignore`).
-
-### 3) Set up the database
-
-Nothing to do — the database (`backend/portfolio.db`, SQLite) is created and seeded
-automatically the first time the backend starts. The seeder loads your complete
-resume content (profile, skills, projects, experience, education, certifications)
-and creates the admin user.
-
-To start fresh later: stop the backend and delete `backend/portfolio.db`.
-
-### 4) Start the backend (FastAPI)
-
-```bash
-cd backend
-# (venv active)
-python run.py
-```
-
-or with auto-reload while developing:
-
-```bash
-uvicorn app.main:app --reload --port 8000
-```
-
-- API docs: <http://localhost:8000/docs>
-- Health check: <http://localhost:8000/health>
-
-### 5) Start the frontend (Next.js)
-
-```bash
-cd frontend
+```sh
+npm ci
 npm run dev
 ```
 
-- Site: <http://localhost:3000>
-- Admin panel: <http://localhost:3000/admin>
+The development server is on port 3000. It renders the UI without Pages Functions. The public content needs no environment variables. Use `.env.local.example` for the optional owner tools. Provide all four Firebase Web values for the intended environment. The browser SDK configuration is public. Never add Admin SDK keys, model tokens, database passwords or mail credentials. The build-only SITE_URL must be an HTTPS origin. Production defaults to the URL supplied for this portfolio.
 
-### 6) Run the complete app
-
-1. Terminal A — FastAPI on `:8000` (step 4)
-2. Terminal B — Next.js on `:3000` (step 5)
-3. Open <http://localhost:3000> — the homepage pulls everything from the API.
-4. Open <http://localhost:3000/admin>, sign in with your `ADMIN_USERNAME` /
-   `ADMIN_PASSWORD`, and edit content live.
-
-> No backend? The site still renders using a bundled copy of the same resume
-> data (the footer shows "demo data mode"). The contact form and admin panel
-> require the backend.
-
----
-
-## 📧 Sending contact-form emails
-
-The contact form works out of the box **without** SMTP — messages are stored in
-the database and visible in the admin panel → **Messages**.
-
-To actually receive emails, fill these in `backend/.env`:
-
-```
-SMTP_HOST=smtp.gmail.com            # or your provider
-SMTP_PORT=587
-SMTP_USER=you@example.com
-SMTP_PASSWORD=your-app-password     # use an app password, not your normal one
-SMTP_FROM=you@example.com
-SMTP_USE_TLS=true
-CONTACT_TO=saumyamirajkar25@icloud.com
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run scan
+npm audit --audit-level=high
+npm run build
+npm run links
+npx playwright install chromium
+npm run test:e2e
 ```
 
-For Gmail, generate an [App Password](https://myaccount.google.com/apppasswords)
-(requires 2-Step Verification) instead of using your account password.
+The end-to-end suite starts Wrangler on 127.0.0.1 port 4100 and uses local KV only. Set CHROME_PATH to a compatible existing Chromium executable if needed. Use `npm start` to inspect the export locally. The link check makes read-only public HTTPS requests. No production contact messages should be used for smoke testing.
 
----
+From the repository root run the isolated rules suite.
 
-## 🌐 Deployment
-
-### Next.js frontend — Vercel
-
-1. Push the repo to GitHub.
-2. Import the project on [vercel.com](https://vercel.com). Root directory: `frontend`.
-3. Set environment variables:
-   - `NEXT_PUBLIC_API_URL` = your deployed API URL, e.g. `https://portfolio-api.yourdomain.com`
-   - `NEXT_PUBLIC_SITE_URL` = `https://yourdomain.com`
-
-### FastAPI backend — Railway / Render / Fly.io
-
-Example with **Railway**:
-
-1. Create a new service pointing at the `backend/` directory.
-2. Build command:
-   ```bash
-   pip install -r requirements.txt
-   ```
-3. Start command:
-   ```bash
-   uvicorn app.main:app --host 0.0.0.0 --port $PORT
-   ```
-4. Set the production environment variables (see below).
-5. Add the public URL as `NEXT_PUBLIC_API_URL` on Vercel.
-
-### PostgreSQL
-
-Local SQLite is swapped for PostgreSQL by changing one variable:
-
-```
-DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:5432/portfolio
+```sh
+npx --yes firebase-tools@15.34.0 emulators:exec --only firestore --project demo-portfolio "npm --prefix frontend run test:rules"
 ```
 
-Tip: add `psycopg[binary]` to `requirements.txt` for Postgres connectivity, or use
-a managed database from your host (Railway/Render provide them with a one-click add-on).
+## Publishing content
 
-### Production environment variables
+- Edit `frontend/lib/projects.ts` for a project. Give it a unique slug, scope, implementation facts, evidence, limitations and test status. Case pages, list filters, sitemap and search derive from these records. Only link public repositories and use synthetic examples in screenshots.
+- Update the approved public profile in `frontend/lib/profile.ts`. Credential records are in `frontend/lib/certificates.json`. Check every issuer, date and link before publication. Add local evidence in `frontend/public/certificates` only after a privacy review. Keep unpublished evidence out of the repository.
+- Update the approved résumé with the root generator and review the single page visually. Keep the public summary, official PDF and project facts aligned. Keep unrelated personal documents outside `public`.
+- `/admin` is the existing owner workspace. Use the owner email and password. When prompted, select **Send verification email**, follow the verification link, then sign out and back in. No password or API credential was changed. Use **Inbox** for new inquiries and **Legacy inbox** for older messages. Review and delete older messages manually. New inquiries expire after 30 days. There are no email notifications.
+- Draft CRUD now uses a private JSON editor and export. Review and merge approved fields into the source files, then rebuild. Automatic publishing, browser model keys, remote certificate ingestion and in-browser résumé replacement have been retired. Local study history at `/ielts` remains in the owner's browser profile, protected in the UI by the same owner sign-in. Clear local data only after exporting records you wish to retain.
+- `lib/discovery.ts` ranks titles, keywords and text and assembles answers from approved excerpts. The assistant has a 240-character input limit and does not keep prior questions. It has no remote inference dependency. Run the evaluation tests when changing copy or intents.
 
-```
-ENV=production
-DEBUG=false
-DATABASE_URL=postgresql+psycopg://…            # Postgres in production
-JWT_SECRET_KEY=<long random string>
-ADMIN_USERNAME=admin
-ADMIN_PASSWORD=<strong password>
-CORS_ORIGINS=https://yourdomain.com
-SMTP_HOST=…
-SMTP_USER=…
-SMTP_PASSWORD=…
-SMTP_FROM=…
-CONTACT_TO=saumyamirajkar25@icloud.com
-FRONTEND_URL=https://yourdomain.com
-```
+## Deployment
 
-> **Security checklist before going live**
-> - Change `ADMIN_PASSWORD` and `JWT_SECRET_KEY`.
-> - Restrict `CORS_ORIGINS` to your real frontend domain.
-> - Serve the site over HTTPS (your host does this automatically).
-> - Rotate secrets if they ever appear in logs.
+Authenticate Wrangler and the Firebase CLI as the existing owner. GitHub Actions validates changes, with no production credentials or automatic deploy steps. Both Pages projects use Direct Upload. A Git push alone leaves the deployed assets unchanged.
 
----
+1. From `frontend`, run `npm run preview` to build and upload a review branch on the mirror project without a production inbox binding. Review the generated URL, metadata, assets, contact fallback and first-party navigation. A preview is publicly accessible.
+2. When Firestore rules change, run the emulator suite first. From the repository root run `firebase deploy --only firestore:rules --project saumya-portfolio-2026`. This does not migrate, replace or delete existing documents.
+3. From `frontend`, run `npm run deploy`. The script builds the export and writes a temporary Wrangler config per project, with the existing INBOX KV namespace bound in production only. It invokes Wrangler Pages deploy on `saumya-mirajkar-portfolio` and `saumya-portfolio` using main. The namespace ID is a resource identifier, not a token. Both deployments use the same inbox. Do not run a second deployment concurrently. If reusing a verified build, `node scripts/deploy.mjs` uploads the existing out directory.
+4. Verify both hostnames, sitemap, a case URL, the PDF and the GET-only 405 response at /api/contact. Check Cloudflare bindings without reading records. Commit reviewed changes and push main. Review the GitHub checks. Use the Pages dashboard for production errors and the Firebase console for the owner audit collection. Event names exclude visitor message text.
 
-## 🔐 Admin Panel
+## Rollback
 
-| Route | Purpose |
-|---|---|
-| `POST /api/auth/login` | Admin login → JWT |
-| `GET/POST/PUT/DELETE /api/admin/*` | CRUD for profile, skills, projects, experience, education, certifications |
-| `GET /api/admin/messages` · `PATCH /api/admin/messages/{id}` | Contact inbox |
-| `GET /api/admin/stats` | Dashboard counts |
+Use the Cloudflare Pages **Deployments** history for each project. Roll back to the last known good production deployment on each and check both domains. Keep the inbox namespace and restrictive rules. Pre-upgrade builds depend on the older Firebase data flow, so an emergency rollback can leave contact submission disabled. Keep email available. Do not restore the old broad Firebase access rules. Prefer fixing forward from the last reviewed Git commit. To reproduce an older compatible build, use a separate Git worktree, install from its lockfile, rerun checks and deploy with the same bindings. Do not delete messages or reset production credentials as part of rollback.
 
-All admin routes require a bearer token with the `admin` role.
-
----
-
-## 📡 API Reference (public)
-
-| Endpoint | Returns |
-|---|---|
-| `GET /api/content` | Everything at once (homepage) |
-| `GET /api/profile` | Profile (name, role, bio, socials, stats…) |
-| `GET /api/skills` | Skills list |
-| `GET /api/projects` · `GET /api/projects/{id}` | Projects |
-| `GET /api/experience` | Experience |
-| `GET /api/education` | Education |
-| `GET /api/certifications` | Certifications |
-| `POST /api/contact` | Send a contact message (validated + rate-limited) |
-| `GET /health` | Health check |
-
----
-
-## 🧰 Tech Stack
-
-**Frontend:** Next.js 15 · React 19 · Framer Motion · CSS Modules · JavaScript (ES2020+)
-**Backend:** Python · FastAPI · SQLAlchemy 2 · Pydantic v2 · SQLite (dev) / PostgreSQL (prod) · PyJWT · bcrypt
-**Animations:** Custom cursor, particle canvas, magnetic buttons, tilt cards, scroll reveals — all `prefers-reduced-motion` aware.
+Before this release the production deployment IDs began with `51fb5d76` on the canonical project and `e7019f09` on the mirror. Keep a record of both new IDs in the release notes.

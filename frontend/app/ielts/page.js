@@ -1,12 +1,8 @@
 "use client";
 
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+
 import {
-  getStoredAuthToken,
-  setStoredAuthToken,
-  clearStoredAuthToken,
-  verifyPasscode,
   getIELTSLogs,
   createIELTSLog,
   updateIELTSLog,
@@ -35,20 +31,12 @@ const TABS = [
 ];
 
 export default function IELTSPage() {
-  // Auth state
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [passcode, setPasscode] = useState("");
-  const [showPasscode, setShowPasscode] = useState(false);
-  const [authError, setAuthError] = useState("");
-  const [authLoading, setAuthLoading] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
-
   // App state
   const [activeTab, setActiveTab] = useState("logger");
   const [logs, setLogs] = useState([]);
   const [stats, setStats] = useState(null);
-  const [settings, setSettings] = useState(null);
-  const [loadingData, setLoadingData] = useState(true);
+  const [, setSettings] = useState(null);
+  const [, setLoadingData] = useState(true);
 
   // Form State
   const [formDate, setFormDate] = useState(() => new Date().toISOString().split("T")[0]);
@@ -94,13 +82,8 @@ export default function IELTSPage() {
   const [targetWriting, setTargetWriting] = useState(7.5);
   const [targetSpeaking, setTargetSpeaking] = useState(7.5);
   const [examDate, setExamDate] = useState("");
-  const [newPasscode, setNewPasscode] = useState("");
-  const [settingsStatus, setSettingsStatus] = useState("idle");
 
-  // Always start strictly locked on mount
-  useEffect(() => {
-    setIsAuthenticated(false);
-  }, []);
+  const [settingsStatus, setSettingsStatus] = useState("idle");
 
   // Fetch data on auth
   const loadData = useCallback(async () => {
@@ -123,18 +106,16 @@ export default function IELTSPage() {
         setTargetSpeaking(settingsData.target_speaking_band || 7.5);
         setExamDate(settingsData.exam_date || "");
       }
-    } catch (e) {
-      console.error("Failed to load IELTS data", e);
+    } catch {
+      console.error("study:unavailable");
     } finally {
       setLoadingData(false);
     }
   }, []);
 
   useEffect(() => {
-    if (isAuthenticated) {
-      loadData();
-    }
-  }, [isAuthenticated, loadData]);
+    loadData();
+  }, [loadData]);
 
   // Live score recalculations
   useEffect(() => {
@@ -152,31 +133,6 @@ export default function IELTSPage() {
   const liveOverallBand = useMemo(() => {
     return calculateOverallBand(listeningBand, readingBand, writingBand, speakingBand);
   }, [listeningBand, readingBand, writingBand, speakingBand]);
-
-  // Handle Passcode Submit
-  const handleUnlock = async (e) => {
-    e.preventDefault();
-    if (!passcode.trim()) {
-      setAuthError("Please enter your secret passcode.");
-      return;
-    }
-    setAuthLoading(true);
-    setAuthError("");
-
-    const res = await verifyPasscode(passcode.trim(), rememberMe);
-    if (res.ok) {
-      setIsAuthenticated(true);
-      setPasscode("");
-    } else {
-      setAuthError(res.error || "Access Denied: Incorrect passcode.");
-    }
-    setAuthLoading(false);
-  };
-
-  const handleLock = () => {
-    clearStoredAuthToken();
-    setIsAuthenticated(false);
-  };
 
   // Handle Save Log
   const handleSaveLog = async (e) => {
@@ -284,12 +240,11 @@ export default function IELTSPage() {
       target_writing_band: parseFloat(targetWriting),
       target_speaking_band: parseFloat(targetSpeaking),
       exam_date: examDate,
-      new_passcode: newPasscode.trim() || undefined,
     };
     const res = await updateIELTSSettings(payload);
     if (res.ok) {
       setSettingsStatus("success");
-      setNewPasscode("");
+
       await loadData();
       setTimeout(() => setSettingsStatus("idle"), 3000);
     } else {
@@ -302,7 +257,10 @@ export default function IELTSPage() {
     const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(logs, null, 2));
     const downloadAnchor = document.createElement("a");
     downloadAnchor.setAttribute("href", dataStr);
-    downloadAnchor.setAttribute("download", `saumya_ielts_logs_${new Date().toISOString().split("T")[0]}.json`);
+    downloadAnchor.setAttribute(
+      "download",
+      `saumya_ielts_logs_${new Date().toISOString().split("T")[0]}.json`,
+    );
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
@@ -398,80 +356,25 @@ export default function IELTSPage() {
         (l.test_source && l.test_source.toLowerCase().includes(q)) ||
         (l.test_type && l.test_type.toLowerCase().includes(q)) ||
         (l.what_went_well && l.what_went_well.toLowerCase().includes(q)) ||
-        (l.mistakes_to_fix && l.mistakes_to_fix.toLowerCase().includes(q))
+        (l.mistakes_to_fix && l.mistakes_to_fix.toLowerCase().includes(q)),
     );
   }, [logs, searchFilter]);
 
   // ------------------------------------------------------------
-  // 1. RENDER: Passcode Lock Screen
-  // ------------------------------------------------------------
-  if (!isAuthenticated) {
-    return (
-      <div className={styles.pageWrapper}>
-        <div className={styles.lockGateContainer}>
-          <motion.div
-            initial={{ opacity: 0, scale: 0.94, y: 20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-            className={styles.lockCard}
-          >
-            <div className={styles.lockIconWrap}>🔒</div>
 
-            <h1 className={styles.lockTitle}>Restricted System Vault</h1>
-            <p className={styles.lockSubtitle}>
-              Private security clearance required. Enter your passcode to decrypt access.
-            </p>
-
-            <form className={styles.lockForm} onSubmit={handleUnlock}>
-              <div className={styles.passcodeInputGroup}>
-                <input
-                  type={showPasscode ? "text" : "password"}
-                  placeholder="Enter passcode..."
-                  value={passcode}
-                  onChange={(e) => setPasscode(e.target.value)}
-                  className={styles.passcodeInput}
-                  autoFocus
-                />
-                <button
-                  type="button"
-                  className={styles.togglePassBtn}
-                  onClick={() => setShowPasscode((v) => !v)}
-                  aria-label="Toggle password visibility"
-                >
-                  {showPasscode ? "👁️" : "👁️‍🗨️"}
-                </button>
-              </div>
-
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", fontSize: "12px", color: "#94A3B8" }}>
-                <a href="/" style={{ color: "#38BDF8", textDecoration: "none" }}>
-                  ← Return to Portfolio
-                </a>
-              </div>
-
-              {authError && <div className={styles.errorMsg}>{authError}</div>}
-
-              <button type="submit" className={styles.unlockBtn} disabled={authLoading}>
-                {authLoading ? "Verifying..." : "Authenticate & Decrypt ⚡"}
-              </button>
-            </form>
-          </motion.div>
-        </div>
-      </div>
-    );
-  }
-
-  // ------------------------------------------------------------
-  // 2. RENDER: Authenticated Command Center Dashboard
   // ------------------------------------------------------------
   return (
     <div className={styles.pageWrapper}>
       {/* Top Sticky Header */}
-      <header className={styles.dashboardHeader}>
-        <div className="wrap headerInner" style={{ width: "min(1400px, calc(100% - 48px))", margin: "0 auto" }}>
+      <div className={styles.dashboardHeader}>
+        <div
+          className="wrap headerInner"
+          style={{ width: "min(1400px, calc(100% - 48px))", margin: "0 auto" }}
+        >
           <div className={styles.headerBrand}>
             <span className={styles.vaultBadge}>
               <span className={styles.badgeDot} />
-              VAULT UNLOCKED
+              SAVED ON THIS DEVICE
             </span>
             <div className={styles.headerTitleGroup}>
               <span className={styles.headerMainTitle}>IELTS Daily Command Center</span>
@@ -489,7 +392,7 @@ export default function IELTSPage() {
                 setActiveTab("logger");
               }}
             >
-              + Log Today's Practice
+              + Log Today’s Practice
             </button>
 
             <button
@@ -507,20 +410,11 @@ export default function IELTSPage() {
             >
               Portfolio ↗
             </a>
-
-            <button
-              className={`${styles.headerBtn} ${styles.headerBtnSecondary}`}
-              onClick={handleLock}
-              title="Lock secret session"
-            >
-              🔒 Lock
-            </button>
           </div>
         </div>
-      </header>
-
+      </div>
       {/* Main Content Area */}
-      <main className="wrap" style={{ width: "min(1400px, calc(100% - 48px))", margin: "0 auto" }}>
+      <div className="wrap" style={{ width: "min(1400px, calc(100% - 48px))", margin: "0 auto" }}>
         {/* Top 5 KPI Metrics Banner */}
         <div className={styles.metricsGrid}>
           {/* 1. Overall Band */}
@@ -530,15 +424,15 @@ export default function IELTSPage() {
               <span className={styles.metricIcon}>🏆</span>
             </div>
             <div className={styles.metricValueRow}>
-              <span className={styles.metricValue}>
-                {fmtBand(stats?.average_overall)}
-              </span>
+              <span className={styles.metricValue}>{fmtBand(stats?.average_overall)}</span>
               <span className={styles.metricTarget}>/ Band {fmtBand(targetOverall)} Target</span>
             </div>
             <div className={styles.metricFooter}>
               <span>Best: Band {fmtBand(stats?.best_overall_band)}</span>
               <span className={styles.metricBadge}>
-                {stats?.current_streak_days ? `🔥 ${stats.current_streak_days} Day Streak` : "0 Day Streak"}
+                {stats?.current_streak_days
+                  ? `🔥 ${stats.current_streak_days} Day Streak`
+                  : "0 Day Streak"}
               </span>
             </div>
           </div>
@@ -550,9 +444,7 @@ export default function IELTSPage() {
               <span className={styles.metricIcon}>🎧</span>
             </div>
             <div className={styles.metricValueRow}>
-              <span className={styles.metricValue}>
-                {fmtBand(stats?.average_listening)}
-              </span>
+              <span className={styles.metricValue}>{fmtBand(stats?.average_listening)}</span>
               <span className={styles.metricTarget}>Band</span>
             </div>
             <div className={styles.metricFooter}>
@@ -568,9 +460,7 @@ export default function IELTSPage() {
               <span className={styles.metricIcon}>📖</span>
             </div>
             <div className={styles.metricValueRow}>
-              <span className={styles.metricValue}>
-                {fmtBand(stats?.average_reading)}
-              </span>
+              <span className={styles.metricValue}>{fmtBand(stats?.average_reading)}</span>
               <span className={styles.metricTarget}>Band</span>
             </div>
             <div className={styles.metricFooter}>
@@ -586,9 +476,7 @@ export default function IELTSPage() {
               <span className={styles.metricIcon}>✍️</span>
             </div>
             <div className={styles.metricValueRow}>
-              <span className={styles.metricValue}>
-                {fmtBand(stats?.average_writing)}
-              </span>
+              <span className={styles.metricValue}>{fmtBand(stats?.average_writing)}</span>
               <span className={styles.metricTarget}>Band</span>
             </div>
             <div className={styles.metricFooter}>
@@ -604,9 +492,7 @@ export default function IELTSPage() {
               <span className={styles.metricIcon}>🗣️</span>
             </div>
             <div className={styles.metricValueRow}>
-              <span className={styles.metricValue}>
-                {fmtBand(stats?.average_speaking)}
-              </span>
+              <span className={styles.metricValue}>{fmtBand(stats?.average_speaking)}</span>
               <span className={styles.metricTarget}>Band</span>
             </div>
             <div className={styles.metricFooter}>
@@ -714,7 +600,9 @@ export default function IELTSPage() {
                   </div>
 
                   <div className={styles.rangeSliderRow}>
-                    <span className={styles.inputLabel} style={{ minWidth: "120px" }}>Raw Score (0-40):</span>
+                    <span className={styles.inputLabel} style={{ minWidth: "120px" }}>
+                      Raw Score (0-40):
+                    </span>
                     <input
                       type="range"
                       min="0"
@@ -749,7 +637,9 @@ export default function IELTSPage() {
                   </div>
 
                   <div className={styles.rangeSliderRow}>
-                    <span className={styles.inputLabel} style={{ minWidth: "120px" }}>Raw Score (0-40):</span>
+                    <span className={styles.inputLabel} style={{ minWidth: "120px" }}>
+                      Raw Score (0-40):
+                    </span>
                     <input
                       type="range"
                       min="0"
@@ -779,7 +669,8 @@ export default function IELTSPage() {
                       <span>✍️</span> 3. Writing Module
                     </span>
                     <span className={styles.calculatedBandPill}>
-                      Calculated Band {fmtBand(writingBand)} (Task 1: {writingTask1} • Task 2: {writingTask2})
+                      Calculated Band {fmtBand(writingBand)} (Task 1: {writingTask1} • Task 2:{" "}
+                      {writingTask2})
                     </span>
                   </div>
 
@@ -823,7 +714,9 @@ export default function IELTSPage() {
                   </div>
 
                   <div className={styles.inputField}>
-                    <label className={styles.inputLabel}>Evaluation Notes &amp; Lexical Improvements</label>
+                    <label className={styles.inputLabel}>
+                      Evaluation Notes &amp; Lexical Improvements
+                    </label>
                     <textarea
                       placeholder="e.g. Good paragraph structure. Used 'inadvertently', 'counterproductive'. Need to balance conclusion."
                       value={writingNotes}
@@ -839,9 +732,7 @@ export default function IELTSPage() {
                     <span className={styles.moduleName}>
                       <span>🗣️</span> 4. Speaking Module
                     </span>
-                    <span className={styles.calculatedBandPill}>
-                      Band {fmtBand(speakingBand)}
-                    </span>
+                    <span className={styles.calculatedBandPill}>Band {fmtBand(speakingBand)}</span>
                   </div>
 
                   <div className={styles.scoreInputsRow}>
@@ -871,7 +762,9 @@ export default function IELTSPage() {
                   </div>
 
                   <div className={styles.inputField}>
-                    <label className={styles.inputLabel}>Fluency, Pronunciation &amp; Vocabulary Feedback</label>
+                    <label className={styles.inputLabel}>
+                      Fluency, Pronunciation &amp; Vocabulary Feedback
+                    </label>
                     <textarea
                       placeholder="e.g. Maintained continuous flow for 2 minutes on Part 2. Work on reducing 'umm' pauses in Part 3."
                       value={speakingNotes}
@@ -888,9 +781,7 @@ export default function IELTSPage() {
                 <div className={styles.overallBandBanner}>
                   <div>
                     <span className={styles.overallBandLabel}>Predicted Overall Band</span>
-                    <div className={styles.overallBandBig}>
-                      {fmtBand(liveOverallBand)}
-                    </div>
+                    <div className={styles.overallBandBig}>{fmtBand(liveOverallBand)}</div>
                     <span style={{ fontSize: "11px", color: "#94A3B8" }}>
                       Official Cambridge IELTS Mean Rounding
                     </span>
@@ -929,16 +820,27 @@ export default function IELTSPage() {
                     />
                   </div>
 
-                  <button type="submit" className={styles.saveLogBtn} disabled={saveStatus === "saving"}>
+                  <button
+                    type="submit"
+                    className={styles.saveLogBtn}
+                    disabled={saveStatus === "saving"}
+                  >
                     {saveStatus === "saving"
                       ? "Saving Practice Log..."
                       : editingId
-                      ? "Update Practice Log 💾"
-                      : "Save Today's Practice Log 🚀"}
+                        ? "Update Practice Log 💾"
+                        : "Save Today's Practice Log 🚀"}
                   </button>
 
                   {saveStatus === "success" && (
-                    <div style={{ color: "#4ADE80", fontSize: "13px", textAlign: "center", fontWeight: "600" }}>
+                    <div
+                      style={{
+                        color: "#4ADE80",
+                        fontSize: "13px",
+                        textAlign: "center",
+                        fontWeight: "600",
+                      }}
+                    >
                       ✓ Practice log recorded successfully!
                     </div>
                   )}
@@ -968,7 +870,14 @@ export default function IELTSPage() {
             <div className={styles.chartContainer}>
               <div className={styles.cardSectionTitle}>
                 <span>📈 Band Progression Over Time</span>
-                <span style={{ fontSize: "12px", color: "#94A3B8", marginLeft: "auto", fontFamily: "var(--font-mono)" }}>
+                <span
+                  style={{
+                    fontSize: "12px",
+                    color: "#94A3B8",
+                    marginLeft: "auto",
+                    fontFamily: "var(--font-mono)",
+                  }}
+                >
                   {logs.length} Recorded Tests
                 </span>
               </div>
@@ -981,7 +890,14 @@ export default function IELTSPage() {
                       const y = 180 - ((b - 4) / 5) * 160;
                       return (
                         <g key={b}>
-                          <line x1="40" y1={y} x2="780" y2={y} stroke="rgba(255,255,255,0.06)" strokeDasharray="4 4" />
+                          <line
+                            x1="40"
+                            y1={y}
+                            x2="780"
+                            y2={y}
+                            stroke="rgba(255,255,255,0.06)"
+                            strokeDasharray="4 4"
+                          />
                           <text x="15" y={y + 4} fill="#64748B" fontSize="10" fontFamily="monospace">
                             {b}.0
                           </text>
@@ -998,15 +914,38 @@ export default function IELTSPage() {
                         return { x, y, band: l.overall_band, date: l.date };
                       });
 
-                      const pathD = points.reduce((acc, p, idx) => `${acc} ${idx === 0 ? "M" : "L"} ${p.x} ${p.y}`, "");
+                      const pathD = points.reduce(
+                        (acc, p, idx) => `${acc} ${idx === 0 ? "M" : "L"} ${p.x} ${p.y}`,
+                        "",
+                      );
 
                       return (
                         <>
-                          <path d={pathD} fill="none" stroke="#38BDF8" strokeWidth="3" strokeLinecap="round" />
+                          <path
+                            d={pathD}
+                            fill="none"
+                            stroke="#38BDF8"
+                            strokeWidth="3"
+                            strokeLinecap="round"
+                          />
                           {points.map((p, idx) => (
                             <g key={idx}>
-                              <circle cx={p.x} cy={p.y} r="5" fill="#05080E" stroke="#38BDF8" strokeWidth="2.5" />
-                              <text x={p.x} y={p.y - 10} fill="#FFFFFF" fontSize="10" textAnchor="middle" fontWeight="bold">
+                              <circle
+                                cx={p.x}
+                                cy={p.y}
+                                r="5"
+                                fill="#05080E"
+                                stroke="#38BDF8"
+                                strokeWidth="2.5"
+                              />
+                              <text
+                                x={p.x}
+                                y={p.y - 10}
+                                fill="#FFFFFF"
+                                fontSize="10"
+                                textAnchor="middle"
+                                fontWeight="bold"
+                              >
                                 {p.band}
                               </text>
                             </g>
@@ -1016,9 +955,31 @@ export default function IELTSPage() {
                     })()}
                   </svg>
 
-                  <div style={{ display: "flex", justifyContent: "center", gap: "24px", marginTop: "16px", fontSize: "12px" }}>
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", color: "#38BDF8" }}>
-                      <span style={{ width: "12px", height: "3px", background: "#38BDF8", borderRadius: "2px" }} />
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "center",
+                      gap: "24px",
+                      marginTop: "16px",
+                      fontSize: "12px",
+                    }}
+                  >
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "6px",
+                        color: "#38BDF8",
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: "12px",
+                          height: "3px",
+                          background: "#38BDF8",
+                          borderRadius: "2px",
+                        }}
+                      />
                       Overall Band
                     </span>
                     <span style={{ color: "#94A3B8" }}>🎯 Target: Band {fmtBand(targetOverall)}</span>
@@ -1026,7 +987,8 @@ export default function IELTSPage() {
                 </div>
               ) : (
                 <div style={{ textAlign: "center", padding: "40px 0", color: "#64748B" }}>
-                  No practice tests logged yet. Log your first test or click "Load Sample Week Data" to view trends.
+                  No practice tests logged yet. Log your first test or click “Load Sample Week Data” to
+                  view trends.
                 </div>
               )}
             </div>
@@ -1037,28 +999,85 @@ export default function IELTSPage() {
                 <span>📊 Module Balance &amp; Strength Breakdown</span>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "16px", marginTop: "12px" }}>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(4, 1fr)",
+                  gap: "16px",
+                  marginTop: "12px",
+                }}
+              >
                 {[
-                  { name: "Listening", val: stats?.average_listening || 0, target: targetListening, icon: "🎧" },
-                  { name: "Reading", val: stats?.average_reading || 0, target: targetReading, icon: "📖" },
-                  { name: "Writing", val: stats?.average_writing || 0, target: targetWriting, icon: "✍️" },
-                  { name: "Speaking", val: stats?.average_speaking || 0, target: targetSpeaking, icon: "🗣️" },
+                  {
+                    name: "Listening",
+                    val: stats?.average_listening || 0,
+                    target: targetListening,
+                    icon: "🎧",
+                  },
+                  {
+                    name: "Reading",
+                    val: stats?.average_reading || 0,
+                    target: targetReading,
+                    icon: "📖",
+                  },
+                  {
+                    name: "Writing",
+                    val: stats?.average_writing || 0,
+                    target: targetWriting,
+                    icon: "✍️",
+                  },
+                  {
+                    name: "Speaking",
+                    val: stats?.average_speaking || 0,
+                    target: targetSpeaking,
+                    icon: "🗣️",
+                  },
                 ].map((m) => {
                   const pct = Math.min(100, ((parseFloat(m.val) || 0) / 9.0) * 100);
                   return (
                     <div key={m.name} className={styles.moduleInputCard}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <span style={{ fontWeight: "700", color: "#FFF" }}>{m.icon} {m.name}</span>
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          alignItems: "center",
+                        }}
+                      >
+                        <span style={{ fontWeight: "700", color: "#FFF" }}>
+                          {m.icon} {m.name}
+                        </span>
                         <span style={{ fontFamily: "monospace", color: "#38BDF8", fontWeight: "700" }}>
                           {fmtBand(m.val)}
                         </span>
                       </div>
 
-                      <div style={{ position: "relative", height: "8px", background: "rgba(255,255,255,0.08)", borderRadius: "4px", overflow: "hidden" }}>
-                        <div style={{ width: `${pct}%`, height: "100%", background: "#1683FF", borderRadius: "4px" }} />
+                      <div
+                        style={{
+                          position: "relative",
+                          height: "8px",
+                          background: "rgba(255,255,255,0.08)",
+                          borderRadius: "4px",
+                          overflow: "hidden",
+                        }}
+                      >
+                        <div
+                          style={{
+                            width: `${pct}%`,
+                            height: "100%",
+                            background: "#1683FF",
+                            borderRadius: "4px",
+                          }}
+                        />
                       </div>
 
-                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "#64748B" }}>
+                      <div
+                        style={{
+                          display: "flex",
+                          justifyContent: "space-between",
+                          fontSize: "11px",
+                          color: "#64748B",
+                        }}
+                      >
                         <span>Avg: {fmtBand(m.val, "—")}</span>
                         <span>Target: {fmtBand(m.target)}</span>
                       </div>
@@ -1075,7 +1094,15 @@ export default function IELTSPage() {
            ------------------------------------------------------------ */}
         {activeTab === "history" && (
           <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                flexWrap: "wrap",
+                gap: "12px",
+              }}
+            >
               <input
                 type="text"
                 placeholder="🔍 Search past logs by date, test book, or notes..."
@@ -1094,16 +1121,17 @@ export default function IELTSPage() {
                 <div key={item.id} className={styles.historyItem}>
                   <div className={styles.historyHeader}>
                     <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                      <span className={styles.historyDateBadge}>
-                        📅 {item.date}
-                      </span>
+                      <span className={styles.historyDateBadge}>📅 {item.date}</span>
                       <span className={styles.historySource}>
                         <strong>{item.test_source || "Practice Test"}</strong> ({item.test_type})
                       </span>
                     </div>
 
                     <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                      <span className={styles.calculatedBandPill} style={{ fontSize: "14px", padding: "6px 14px" }}>
+                      <span
+                        className={styles.calculatedBandPill}
+                        style={{ fontSize: "14px", padding: "6px 14px" }}
+                      >
                         Overall Band {fmtBand(item.overall_band, "—")}
                       </span>
                     </div>
@@ -1115,7 +1143,12 @@ export default function IELTSPage() {
                       <span className={styles.historyScoreLabel}>🎧 LISTENING</span>
                       <span className={styles.historyScoreVal}>
                         Band {fmtBand(item.listening_band, "—")}
-                        {item.listening_raw !== null && <span style={{ fontSize: "11px", color: "#94A3B8" }}> ({item.listening_raw}/40)</span>}
+                        {item.listening_raw !== null && (
+                          <span style={{ fontSize: "11px", color: "#94A3B8" }}>
+                            {" "}
+                            ({item.listening_raw}/40)
+                          </span>
+                        )}
                       </span>
                     </div>
 
@@ -1123,7 +1156,12 @@ export default function IELTSPage() {
                       <span className={styles.historyScoreLabel}>📖 READING</span>
                       <span className={styles.historyScoreVal}>
                         Band {fmtBand(item.reading_band, "—")}
-                        {item.reading_raw !== null && <span style={{ fontSize: "11px", color: "#94A3B8" }}> ({item.reading_raw}/40)</span>}
+                        {item.reading_raw !== null && (
+                          <span style={{ fontSize: "11px", color: "#94A3B8" }}>
+                            {" "}
+                            ({item.reading_raw}/40)
+                          </span>
+                        )}
                       </span>
                     </div>
 
@@ -1131,7 +1169,12 @@ export default function IELTSPage() {
                       <span className={styles.historyScoreLabel}>✍️ WRITING</span>
                       <span className={styles.historyScoreVal}>
                         Band {fmtBand(item.writing_band, "—")}
-                        {item.writing_task1_band && <span style={{ fontSize: "10px", color: "#94A3B8" }}> (T1:{item.writing_task1_band} T2:{item.writing_task2_band})</span>}
+                        {item.writing_task1_band && (
+                          <span style={{ fontSize: "10px", color: "#94A3B8" }}>
+                            {" "}
+                            (T1:{item.writing_task1_band} T2:{item.writing_task2_band})
+                          </span>
+                        )}
                       </span>
                     </div>
 
@@ -1144,23 +1187,50 @@ export default function IELTSPage() {
 
                     <div className={styles.historyScoreBox}>
                       <span className={styles.historyScoreLabel}>⏱️ DURATION</span>
-                      <span className={styles.historyScoreVal}>{item.study_duration_minutes || 60}m</span>
+                      <span className={styles.historyScoreVal}>
+                        {item.study_duration_minutes || 60}m
+                      </span>
                     </div>
                   </div>
 
                   {/* Qualitative Notes */}
                   {(item.what_went_well || item.mistakes_to_fix || item.writing_prompt) && (
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", fontSize: "12.5px" }}>
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "1fr 1fr",
+                        gap: "12px",
+                        fontSize: "12.5px",
+                      }}
+                    >
                       {item.what_went_well && (
-                        <div style={{ background: "rgba(34, 197, 94, 0.06)", border: "1px solid rgba(34, 197, 94, 0.2)", borderRadius: "8px", padding: "8px 12px" }}>
-                          <span style={{ color: "#4ADE80", fontWeight: "700" }}>🌟 What Went Well: </span>
+                        <div
+                          style={{
+                            background: "rgba(34, 197, 94, 0.06)",
+                            border: "1px solid rgba(34, 197, 94, 0.2)",
+                            borderRadius: "8px",
+                            padding: "8px 12px",
+                          }}
+                        >
+                          <span style={{ color: "#4ADE80", fontWeight: "700" }}>
+                            🌟 What Went Well:{" "}
+                          </span>
                           <span style={{ color: "#E2E8F0" }}>{item.what_went_well}</span>
                         </div>
                       )}
 
                       {item.mistakes_to_fix && (
-                        <div style={{ background: "rgba(239, 68, 68, 0.06)", border: "1px solid rgba(239, 68, 68, 0.2)", borderRadius: "8px", padding: "8px 12px" }}>
-                          <span style={{ color: "#F87171", fontWeight: "700" }}>⚠️ Focus for Tomorrow: </span>
+                        <div
+                          style={{
+                            background: "rgba(239, 68, 68, 0.06)",
+                            border: "1px solid rgba(239, 68, 68, 0.2)",
+                            borderRadius: "8px",
+                            padding: "8px 12px",
+                          }}
+                        >
+                          <span style={{ color: "#F87171", fontWeight: "700" }}>
+                            ⚠️ Focus for Tomorrow:{" "}
+                          </span>
                           <span style={{ color: "#E2E8F0" }}>{item.mistakes_to_fix}</span>
                         </div>
                       )}
@@ -1174,7 +1244,10 @@ export default function IELTSPage() {
                       <button className={styles.btnSm} onClick={() => handleEdit(item)}>
                         ✏️ Edit Record
                       </button>
-                      <button className={`${styles.btnSm} ${styles.btnSmDanger}`} onClick={() => handleDelete(item.id)}>
+                      <button
+                        className={`${styles.btnSm} ${styles.btnSmDanger}`}
+                        onClick={() => handleDelete(item.id)}
+                      >
                         🗑️ Delete
                       </button>
                     </div>
@@ -1227,7 +1300,9 @@ export default function IELTSPage() {
             </div>
 
             <div className={styles.rangeSliderRow} style={{ marginTop: "12px" }}>
-              <span className={styles.inputLabel} style={{ minWidth: "140px" }}>Raw Score (0 - 40):</span>
+              <span className={styles.inputLabel} style={{ minWidth: "140px" }}>
+                Raw Score (0 - 40):
+              </span>
               <input
                 type="range"
                 min="0"
@@ -1254,7 +1329,7 @@ export default function IELTSPage() {
         )}
 
         {/* ------------------------------------------------------------
-            TAB 5: Targets & Passcode Settings
+            TAB 5: Targets
            ------------------------------------------------------------ */}
         {activeTab === "settings" && (
           <form onSubmit={handleSaveSettings}>
@@ -1345,34 +1420,27 @@ export default function IELTSPage() {
                 />
               </div>
 
-              <div className={styles.cardSectionTitle} style={{ marginTop: "20px" }}>
-                <span>🔒 Change Secret Passcode</span>
-              </div>
-
-              <div className={styles.inputField}>
-                <label className={styles.inputLabel}>New Secret Passcode (leave empty to keep current)</label>
-                <input
-                  type="password"
-                  placeholder="Enter new custom passcode..."
-                  value={newPasscode}
-                  onChange={(e) => setNewPasscode(e.target.value)}
-                  className={styles.textInput}
-                />
-              </div>
-
               <button type="submit" className={styles.saveLogBtn} style={{ marginTop: "16px" }}>
                 {settingsStatus === "saving" ? "Updating Settings..." : "Save Target Settings ⚙️"}
               </button>
 
               {settingsStatus === "success" && (
-                <div style={{ color: "#4ADE80", fontSize: "13px", textAlign: "center", fontWeight: "600", marginTop: "8px" }}>
+                <div
+                  style={{
+                    color: "#4ADE80",
+                    fontSize: "13px",
+                    textAlign: "center",
+                    fontWeight: "600",
+                    marginTop: "8px",
+                  }}
+                >
                   ✓ Settings and target goals updated successfully!
                 </div>
               )}
             </div>
           </form>
         )}
-      </main>
+      </div>
     </div>
   );
 }

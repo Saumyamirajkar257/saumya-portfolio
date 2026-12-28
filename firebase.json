@@ -4,5 +4,14 @@
     "location": "nam5",
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
+  },
+  "emulators": {
+    "ui": {
+      "enabled": false
+    },
+    "firestore": {
+      "port": 8185,
+      "host": "127.0.0.1"
+    }
   }
 }
